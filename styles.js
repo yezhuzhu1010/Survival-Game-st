@@ -1477,11 +1477,101 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
     #${CONTAINER_ID} ::-webkit-scrollbar { width: 4px; height: 4px; }
     #${CONTAINER_ID} ::-webkit-scrollbar-thumb { background: rgba(154, 114, 96, 0.48); border-radius: 3px; }
     
+        #${CONTAINER_ID} .xd-mod-entry-btn,
+    #${CONTAINER_ID} .xd-mod-card {
+      width: 100% !important;
+      box-sizing: border-box !important;
+      margin: 0 !important;
+      flex-shrink: 0 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      padding: 11px 12px !important;
+      border-radius: 10px !important;
+      border: 1px solid rgba(139, 90, 43, 0.22) !important;
+      background: rgba(255, 250, 242, 0.85) !important;
+      color: #4a3525 !important;
+      font-family: inherit !important;
+      font-size: 12.5px !important;
+      line-height: 1.3 !important;
+      text-align: left !important;
+      box-shadow: none !important;
+      cursor: pointer !important;
+      transition: background 0.15s ease, border-color 0.15s ease !important;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-btn:hover,
+    #${CONTAINER_ID} .xd-mod-card:hover {
+      background: rgba(255, 246, 232, 0.98) !important;
+      border-color: rgba(181, 93, 61, 0.45) !important;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-left,
+    #${CONTAINER_ID} .xd-mod-card-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
     #${CONTAINER_ID} .xd-mod-entry-right {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-title,
+    #${CONTAINER_ID} .xd-mod-card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #4a3525;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-desc,
+    #${CONTAINER_ID} .xd-mod-card-desc {
+      font-size: 11px;
+      color: #7c6756;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    #${CONTAINER_ID} .xd-mod-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #${CONTAINER_ID} .xd-mod-card-badge {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(181, 93, 61, 0.12);
+      color: #9e4b2e;
+    }
+    #${CONTAINER_ID} .xd-mod-arrow {
+      flex-shrink: 0;
+      font-size: 18px;
+      line-height: 1;
+      font-weight: 700;
+      color: #9e7b5e;
+    }
+    #${CONTAINER_ID} .xd-mod-toolbar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px 0 6px;
+      flex-shrink: 0;
+    }
+    #${CONTAINER_ID} .xd-mod-tool-btn {
+      padding: 6px 4px !important;
+      font-size: 11px !important;
+      white-space: nowrap;
+      text-align: center;
     }
     #${CONTAINER_ID} .xd-set-fold {
       width: 100%;
