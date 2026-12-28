@@ -1476,5 +1476,60 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
 
     #${CONTAINER_ID} ::-webkit-scrollbar { width: 4px; height: 4px; }
     #${CONTAINER_ID} ::-webkit-scrollbar-thumb { background: rgba(154, 114, 96, 0.48); border-radius: 3px; }
+    
+    #${CONTAINER_ID} .xd-mod-entry-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    #${CONTAINER_ID} .xd-set-fold {
+      width: 100%;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1px solid rgba(139, 90, 43, 0.22);
+      background: rgba(255, 250, 242, 0.85);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    #${CONTAINER_ID} .xd-set-fold[open] {
+      background: rgba(255, 252, 246, 0.94);
+      border-color: rgba(181, 93, 61, 0.38);
+    }
+    #${CONTAINER_ID} .xd-set-fold > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 12px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #4a3525;
+      border-radius: 10px;
+    }
+    #${CONTAINER_ID} .xd-set-fold > summary::-webkit-details-marker {
+      display: none;
+    }
+    #${CONTAINER_ID} .xd-set-fold-arrow {
+      flex-shrink: 0;
+      font-size: 13px;
+      color: #9e7b5e;
+      transition: transform 0.18s ease;
+    }
+    #${CONTAINER_ID} .xd-set-fold[open] > summary .xd-set-fold-arrow {
+      transform: rotate(180deg);
+    }
+    #${CONTAINER_ID} .xd-set-fold-body {
+      padding: 10px 12px 12px;
+      border-top: 1px solid rgba(139, 90, 43, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #${CONTAINER_ID} .xd-set-fold-body .xd-kw-code {
+      user-select: all;
+    }
   `;
 }

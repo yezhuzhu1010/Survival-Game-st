@@ -11,12 +11,8 @@ export function createPlotUIModule({
   plotStore,
   wbStats,
   getActivePreset,
-  getEditingPreset,
-  getPlotPresetViewTarget,
-  setPlotPresetViewTarget,
   savePlotStore,
   cloneDefaultStatusPrompts,
-  cloneDefaultDisassemblePrompts,
   parseImportedPresetJson,
   updateRunButtonUI,
   updateWorldbookStatsUI,
@@ -254,27 +250,16 @@ export function createPlotUIModule({
       notify('warning', '至少需保留一份预设，若想清空请点击「恢复默认」');
       return;
     }
-    const active = getEditingPreset();
+    const active = getActivePreset();
     if (!parentWin.confirm(`确定要删除预设「${active.name}」吗？`)) return;
     plotStore.presets = plotStore.presets.filter(p => p.id !== active.id);
     if (!plotStore.presets.some(p => p.id === plotStore.activePresetId)) {
       plotStore.activePresetId = plotStore.presets[0].id;
     }
-    if (!plotStore.presets.some(p => p.id === plotStore.disassemblePresetId)) {
-      plotStore.disassemblePresetId = plotStore.presets[0].id;
-    }
     savePlotStore();
     renderPresetSelector();
     renderPlotPromptList();
     notify('success', `已删除预设「${active.name}」`);
-  });
-
-  $container.on('click', '#xd-preset-target-tabs .xd-seg-tab-btn', function () {
-    setPlotPresetViewTarget(String($parent(this).attr('data-target') || 'status'));
-    $container.find('#xd-preset-target-tabs .xd-seg-tab-btn').removeClass('active');
-    $parent(this).addClass('active');
-    renderPresetSelector();
-    renderPlotPromptList();
   });
 
   $container.find('#xd-preset-export-btn').on('click', () => {
@@ -351,21 +336,19 @@ export function createPlotUIModule({
   });
 
   $container.find('#xd-preset-reset-btn').on('click', () => {
-    const active = getEditingPreset();
-    const isDis = getPlotPresetViewTarget() === 'disassemble';
-    const label = isDis ? '末日分解台' : '末日状态栏';
-    if (!parentWin.confirm(`确定要将「${active.name}」的所有条目恢复为内置默认「${label}」预设吗？`)) return;
-    active.prompts = isDis ? cloneDefaultDisassemblePrompts() : cloneDefaultStatusPrompts();
+    const active = getActivePreset();
+    if (!parentWin.confirm(`确定要将「${active.name}」的所有条目恢复为内置默认「末日状态栏」预设吗？`)) return;
+    active.prompts = cloneDefaultStatusPrompts();
     savePlotStore();
     renderPlotPromptList();
-    notify('success', `已恢复为内置默认${label}预设`);
+    notify('success', '已恢复为内置默认末日状态栏预设');
   });
 
   $container.find('#xd-plot-run-btn').on('click', () => {
     runStatusBarUpdate({ isAuto: false });
   });
 
-  $container.on('change', '.xd-item-toggle', function (e) {
+  $container.on('change', '#xd-plot-prompt-list .xd-item-toggle', function (e) {
     e.stopPropagation();
     const id = String($parent(this).attr('data-id') ?? '');
     const checked = $parent(this).is(':checked');
@@ -379,7 +362,7 @@ export function createPlotUIModule({
     }
   });
 
-  $container.on('click', '.xd-item-del-btn', function (e) {
+  $container.on('click', '#xd-plot-prompt-list .xd-item-del-btn', function (e) {
     e.stopPropagation();
     const id = String($parent(this).attr('data-id') ?? '');
     const active = getActivePreset();
@@ -391,7 +374,7 @@ export function createPlotUIModule({
     renderPlotPromptList();
   });
 
-  $container.on('click', '.xd-item-edit-btn', function (e) {
+  $container.on('click', '#xd-plot-prompt-list .xd-item-edit-btn', function (e) {
     e.stopPropagation();
     openPlotItemEditor(String($parent(this).attr('data-id') ?? ''));
   });
@@ -402,7 +385,7 @@ export function createPlotUIModule({
     $container.find('#xd-plot-main-subview').css('display', 'flex');
   });
 
-  $container.on('click', '.xd-macro-chip', function () {
+  $container.on('click', '#xd-plot-edit-subview .xd-macro-chip', function () {
     const macro = $parent(this).attr('data-macro');
     if (!macro) return;
     const $textarea = $container.find('#xd-edit-content');
@@ -458,7 +441,7 @@ export function createPlotUIModule({
   let promptStartY = 0;
   let $promptPlaceholderLine = null;
 
-  $container.on('pointerdown', '.xd-prompt-item-row', function (e) {
+  $container.on('pointerdown', '#xd-plot-prompt-list .xd-prompt-item-row', function (e) {
     if ($parent(e.target).closest('button, input, select, label').length > 0) return;
     const origEvt = e.originalEvent || e;
     isPromptDragging = false;
@@ -470,7 +453,7 @@ export function createPlotUIModule({
     }
   });
 
-  $container.on('pointermove', '.xd-prompt-item-row', function (e) {
+  $container.on('pointermove', '#xd-plot-prompt-list .xd-prompt-item-row', function (e) {
     const origEvt = e.originalEvent || e;
     if (!promptDragEl || origEvt.pointerId !== promptDragPointerId) return;
     if (Math.abs(origEvt.clientY - promptStartY) > 6 && !isPromptDragging) {
@@ -499,7 +482,7 @@ export function createPlotUIModule({
     }
   });
 
-  $container.on('pointerup pointercancel', '.xd-prompt-item-row', function (e) {
+  $container.on('pointerup pointercancel', '#xd-plot-prompt-list .xd-prompt-item-row', function (e) {
     const origEvt = e.originalEvent || e;
     if (!promptDragEl || origEvt.pointerId !== promptDragPointerId) return;
     const $row = $parent(promptDragEl).removeClass('dragging-row');

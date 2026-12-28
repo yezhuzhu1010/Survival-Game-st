@@ -55,10 +55,7 @@ export function getWidgetHtml({
                     <input type="file" id="xd-preset-import-file" accept=".json" style="display:none;" />
                   </div>
                 </div>
-                <div class="xd-seg-tabs" id="xd-preset-target-tabs">
-                  <button type="button" class="xd-seg-tab-btn active" data-target="status">📜 状态栏预设</button>
-                  <button type="button" class="xd-seg-tab-btn" data-target="disassemble">♻️ 分解台预设</button>
-                </div>
+                
                 <div class="xd-preset-bar">
                   <select class="xd-preset-select" id="xd-preset-select" title="切换已保存/导入的状态栏预设"></select>
                   <button class="xd-mini-icon-btn" id="xd-preset-new-btn" title="新建默认预设">＋</button>
@@ -246,141 +243,272 @@ export function getWidgetHtml({
             </div>
           </div>
           
-          <!-- 视图3：系统设置 -->
+                    <!-- 视图3：系统设置 -->
           <div class="xd-view-layer hidden" id="xd-view-settings">
             <div class="xd-glass-sheet">
-              <div class="xd-sheet-header">
-                <span class="xd-sheet-title">⚙️ 系统设置</span>
-              </div>
-              <div class="set-scroll">
 
-                <div class="set-section">
-                  <div class="set-sec-title">
-                    <span>📚 世界书绑定与脚本关键词</span>
-                    <button class="nb-back-btn xd-refresh-wb-stats-btn" type="button">🔄 刷新统计</button>
+                            <div id="xd-settings-main-subview" style="display:flex; flex-direction:column; width:100%; height:100%; overflow:hidden;">
+                <div class="xd-sheet-header">
+                  <span class="xd-sheet-title">⚙️ 系统设置</span>
+                </div>
+                <div class="set-scroll">
+
+                  <!-- 入口1：模块提示词设置（点击进入子页） -->
+                  <button type="button" class="xd-mod-entry-btn" id="set-open-module-presets-btn">
+                    <div class="xd-mod-entry-left">
+                      <span class="xd-mod-entry-title">🧩 模块提示词设置</span>
+                    </div>
+                    <div class="xd-mod-entry-right">
+                      <span class="xd-kw-stat-pill" id="xd-mod-entry-badge">共 1 个模块</span>
+                      <span class="xd-mod-arrow">›</span>
+                    </div>
+                  </button>
+
+                  <!-- 折叠2：世界书绑定 -->
+                  <details class="xd-set-fold">
+                    <summary>
+                      <span>📚 世界书绑定</span>
+                      <span class="xd-set-fold-arrow">▾</span>
+                    </summary>
+                    <div class="xd-set-fold-body">
+                      <div class="set-row">
+                        <label>目标世界书（选中后自动保存，供脚本扫描与物资同步）</label>
+                        <select class="set-select" id="set-target-worldbook">
+                          <option value="">-- 自动读取当前生效的全部世界书（聊天/角色/全局） --</option>
+                        </select>
+                      </div>
+                    </div>
+                  </details>
+
+                  <!-- 折叠3：关键词选择 -->
+                  <details class="xd-set-fold">
+                    <summary>
+                      <span>🔑 关键词选择</span>
+                      <span class="xd-set-fold-arrow">▾</span>
+                    </summary>
+                    <div class="xd-set-fold-body">
+                      <div class="set-row-inline">
+                        <span style="font-size:11px; color:#7c6756;">点击下方关键词可快速选中复制</span>
+                        <button class="nb-back-btn xd-refresh-wb-stats-btn" type="button">🔄 刷新统计</button>
+                      </div>
+
+                      <div class="xd-kw-readonly-card">
+                        <div class="xd-kw-row-top">
+                          <span class="xd-kw-title">📌 脚本激活关键词（固定不可修改）</span>
+                          <span class="xd-kw-stat-pill xd-stat-act-text">共 0 条 · 激活状态 0 条</span>
+                        </div>
+                        <span class="xd-kw-code">${escapeHtml(ACTIVATION_KEYWORD)}</span>
+                        <div class="set-hint">
+                          打开右上角「脚本」开关时，含此词的条目自动切换为<strong>绿灯（关键词激活）</strong>；关闭开关时自动切换为<strong>蓝灯（常驻激活）</strong>，不改变条目原有启停开关。
+                        </div>
+                      </div>
+
+                      <div class="xd-kw-readonly-card block-card">
+                        <div class="xd-kw-row-top">
+                          <span class="xd-kw-title">🚫 脚本屏蔽关键词（固定不可修改）</span>
+                          <span class="xd-kw-stat-pill xd-stat-blk-text">共 0 条 · 激活状态 0 条</span>
+                        </div>
+                        <span class="xd-kw-code">${escapeHtml(BLOCK_KEYWORD)}</span>
+                        <div class="set-hint">
+                          只要世界书条目关键词栏包含此词，即使该条目处于开启状态或正文已激活，也<strong>绝不发送给脚本</strong>。
+                        </div>
+                      </div>
+
+                      <div class="xd-kw-readonly-card">
+                        <div class="xd-kw-row-top">
+                          <span class="xd-kw-title">♻️ 分解提示词调用关键词（固定不可修改）</span>
+                          <span class="xd-kw-stat-pill xd-stat-dis-act-text">共 0 条 · 激活状态 0 条</span>
+                        </div>
+                        <span class="xd-kw-code">${escapeHtml(DISASSEMBLE_ACTIVATION_KEYWORD)}</span>
+                        <div class="set-hint">
+                          点击分解时，额外读取所有已开启且含此关键词的世界书条目（平时在世界书设为绿灯即可）。
+                        </div>
+                      </div>
+
+                      <div class="xd-kw-readonly-card block-card">
+                        <div class="xd-kw-row-top">
+                          <span class="xd-kw-title">⛔ 分解台屏蔽关键词（固定不可修改）</span>
+                          <span class="xd-kw-stat-pill xd-stat-dis-blk-text">共 0 条 · 激活状态 0 条</span>
+                        </div>
+                        <span class="xd-kw-code">${escapeHtml(DISASSEMBLE_BLOCK_KEYWORD)}</span>
+                        <div class="set-hint">
+                          调用分解 API 时，只要世界书条目关键词包含此词，即使已开启或正文已激活也<strong>绝不发送</strong>。
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+
+                  <!-- 折叠4：API 接口设置 -->
+                  <details class="xd-set-fold">
+                    <summary>
+                      <span>🔌 API 接口设置</span>
+                      <span class="xd-set-fold-arrow">▾</span>
+                    </summary>
+                    <div class="xd-set-fold-body">
+                      <div class="set-row-inline">
+                        <span>跟随酒馆当前主 API</span>
+                        <input type="checkbox" id="set-use-tavern" />
+                      </div>
+                      <div class="set-row-inline">
+                        <span>开启流式传输 (Stream)</span>
+                        <input type="checkbox" id="set-api-stream" />
+                      </div>
+                      <div id="custom-api-fields" style="display:flex; flex-direction:column; gap:8px;">
+                        <div class="set-row">
+                          <label>独立 API 地址 (URL)</label>
+                          <input type="text" class="set-input" id="set-api-url" placeholder="https://api.openai.com/v1" />
+                        </div>
+                        <div class="set-row">
+                          <label>API 密钥 (Key)</label>
+                          <input type="password" class="set-input" id="set-api-key" placeholder="sk-..." />
+                        </div>
+                        <div class="set-row" id="xd-model-field-row">
+                          <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <label>模型名称 (Model)</label>
+                            <button class="nb-back-btn" id="set-fetch-models" type="button">获取模型列表</button>
+                          </div>
+                          <div class="xd-model-combo">
+                            <input type="text" class="set-input" id="set-api-model" placeholder="gpt-4o-mini" autocomplete="off" />
+                            <button class="xd-model-arrow-btn" id="set-model-toggle-btn" type="button" title="展开/收起模型列表">▾</button>
+                          </div>
+                          <div class="xd-model-dropdown" id="xd-model-dropdown">
+                            <input type="text" class="set-input xd-model-search" id="xd-model-search" placeholder="🔍 搜索筛选模型..." autocomplete="off" />
+                            <div class="xd-model-options" id="xd-model-options"></div>
+                          </div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                          <div class="set-row" style="flex:1;">
+                            <label>温度 (Temp)</label>
+                            <input type="number" step="0.1" class="set-input" id="set-api-temp" />
+                          </div>
+                          <div class="set-row" style="flex:1;">
+                            <label>最大 Token</label>
+                            <input type="number" class="set-input" id="set-api-tokens" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+
+                  <!-- 折叠5：展开面板尺寸设置 -->
+                  <details class="xd-set-fold">
+                    <summary>
+                      <span>📐 展开面板尺寸</span>
+                      <span class="xd-set-fold-arrow">▾</span>
+                    </summary>
+                    <div class="xd-set-fold-body">
+                      <div class="set-row">
+                        <div class="set-row-inline">
+                          <span>面板宽度 (Width)</span>
+                          <span id="lbl-panel-w">${panelSizeConfig.width} px</span>
+                        </div>
+                        <input type="range" min="320" max="620" step="5" id="set-panel-w" value="${panelSizeConfig.width}" />
+                      </div>
+                      <div class="set-row">
+                        <div class="set-row-inline">
+                          <span>面板高度 (Height)</span>
+                          <span id="lbl-panel-h">${panelSizeConfig.height} px</span>
+                        </div>
+                        <input type="range" min="440" max="780" step="5" id="set-panel-h" value="${panelSizeConfig.height}" />
+                      </div>
+                    </div>
+                  </details>
+
+                  <button class="set-btn" id="set-save-all">💾 保存全部设置</button>
+                </div>
+              </div>
+
+
+              <!-- 设置子页1：模块列表（提示词设置） -->
+              <div id="xd-mod-list-subview" class="xd-sub-view">
+                <div class="xd-sheet-header">
+                  <button type="button" class="nb-back-btn" id="xd-mod-back-settings-btn">&lt; 返回设置</button>
+                  <span class="xd-sheet-title">🧩 提示词设置</span>
+                  <div></div>
+                </div>
+                <div class="set-scroll" id="xd-mod-list-box" style="gap: 8px;"></div>
+              </div>
+
+              <!-- 设置子页2：单个模块的提示词条目列表 -->
+              <div id="xd-mod-detail-subview" class="xd-sub-view">
+                <div class="xd-sheet-header">
+                  <button type="button" class="nb-back-btn" id="xd-mod-back-list-btn">&lt; 返回</button>
+                  <span class="xd-sheet-title" id="xd-mod-detail-title">模块提示词</span>
+                  <div></div>
+                </div>
+                <div class="xd-mod-toolbar">
+                  <button type="button" class="xd-tool-btn xd-mod-tool-btn" id="xd-mod-item-add-btn">+ 添加</button>
+                  <button type="button" class="xd-tool-btn xd-mod-tool-btn" id="xd-mod-reset-btn">↺ 恢复默认</button>
+                  <button type="button" class="xd-tool-btn xd-mod-tool-btn" id="xd-mod-import-btn">📥 导入</button>
+                  <button type="button" class="xd-tool-btn xd-mod-tool-btn" id="xd-mod-export-btn">📤 导出</button>
+                  <input type="file" id="xd-mod-import-file" accept=".json" style="display:none;" />
+                </div>
+                <div class="xd-prompt-list" id="xd-mod-prompt-list" style="flex:1; min-height:0; overflow-y:auto;"></div>
+              </div>
+
+              <!-- 设置子页3：模块条目编辑器 -->
+              <div id="xd-mod-edit-subview" class="xd-sub-view">
+                <div class="xd-sheet-header">
+                  <button type="button" class="nb-back-btn" id="xd-mod-edit-back-btn">&lt; 返回列表</button>
+                  <span class="xd-sheet-title" id="xd-mod-edit-view-title">编辑条目</span>
+                  <div></div>
+                </div>
+                <div class="set-scroll" style="gap: 8px;">
+                  <div class="xd-card">
+                    <label class="xd-label">条目名称</label>
+                    <input type="text" class="set-input" id="xd-mod-edit-name" placeholder="输入条目名称..." />
                   </div>
-                  <div class="set-row">
-                    <label>目标世界书（选中后自动保存，供脚本扫描与物资同步）</label>
-                    <select class="set-select" id="set-target-worldbook">
-                      <option value="">-- 自动读取当前生效的全部世界书（聊天/角色/全局） --</option>
+                  <div class="xd-card" id="xd-mod-edit-role-box">
+                    <label class="xd-label">作用角色 (Role)</label>
+                    <select class="set-select" id="xd-mod-edit-role">
+                      <option value="system">系统 (system)</option>
+                      <option value="user">用户 (user)</option>
+                      <option value="assistant">AI助手 (assistant)</option>
                     </select>
                   </div>
-
-                  <div class="xd-kw-readonly-card">
-                    <div class="xd-kw-row-top">
-                      <span class="xd-kw-title">📌 脚本激活关键词（固定不可修改）</span>
-                      <span class="xd-kw-stat-pill xd-stat-act-text">共 0 条 · 激活状态 0 条</span>
-                    </div>
-                    <span class="xd-kw-code">${escapeHtml(ACTIVATION_KEYWORD)}</span>
-                    <div class="set-hint">
-                      打开右上角「脚本」开关时，含此词的条目自动切换为<strong>绿灯（关键词激活）</strong>；关闭开关时自动切换为<strong>蓝灯（常驻激活）</strong>，不改变条目原有启停开关。
-                    </div>
-                  </div>
-
-                  <div class="xd-kw-readonly-card block-card">
-                    <div class="xd-kw-row-top">
-                      <span class="xd-kw-title">🚫 脚本屏蔽关键词（固定不可修改）</span>
-                      <span class="xd-kw-stat-pill xd-stat-blk-text">共 0 条 · 激活状态 0 条</span>
-                    </div>
-                    <span class="xd-kw-code">${escapeHtml(BLOCK_KEYWORD)}</span>
-                    <div class="set-hint">
-                      只要世界书条目关键词栏包含此词，即使该条目处于开启状态或正文已激活，也<strong>绝不发送给脚本</strong>。
-                    </div>
-                  </div>
-                </div>
-                <div class="xd-kw-readonly-card">
-                  <div class="xd-kw-row-top">
-                    <span class="xd-kw-title">♻️ 分解提示词调用关键词（固定不可修改）</span>
-                    <span class="xd-kw-stat-pill xd-stat-dis-act-text">共 0 条 · 激活状态 0 条</span>
-                  </div>
-                  <span class="xd-kw-code">${escapeHtml(DISASSEMBLE_ACTIVATION_KEYWORD)}</span>
-                  <div class="set-hint">
-                    点击分解时，额外读取所有已开启且含此关键词的世界书条目（平时在世界书设为绿灯即可）。
-                  </div>
-                </div>
-
-                <div class="xd-kw-readonly-card block-card">
-                  <div class="xd-kw-row-top">
-                    <span class="xd-kw-title">⛔ 分解台屏蔽关键词（固定不可修改）</span>
-                    <span class="xd-kw-stat-pill xd-stat-dis-blk-text">共 0 条 · 激活状态 0 条</span>
-                  </div>
-                  <span class="xd-kw-code">${escapeHtml(DISASSEMBLE_BLOCK_KEYWORD)}</span>
-                  <div class="set-hint">
-                    调用分解 API 时，只要世界书条目关键词包含此词，即使已开启或正文已激活也<strong>绝不发送</strong>。
-                  </div>
-                </div>
-                  
-                <div class="set-section">
-                  <div class="set-sec-title"><span>🔌 API 接口设置</span></div>
-                  <div class="set-row-inline">
-                    <span>跟随酒馆当前主 API</span>
-                    <input type="checkbox" id="set-use-tavern" />
-                  </div>
-                  <div class="set-row-inline">
-                    <span>开启流式传输 (Stream)</span>
-                    <input type="checkbox" id="set-api-stream" />
-                  </div>
-                  <div id="custom-api-fields" style="display:flex; flex-direction:column; gap:8px;">
-                    <div class="set-row">
-                      <label>独立 API 地址 (URL)</label>
-                      <input type="text" class="set-input" id="set-api-url" placeholder="https://api.openai.com/v1" />
-                    </div>
-                    <div class="set-row">
-                      <label>API 密钥 (Key)</label>
-                      <input type="password" class="set-input" id="set-api-key" placeholder="sk-..." />
-                    </div>
-                    <div class="set-row" id="xd-model-field-row">
-                      <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <label>模型名称 (Model)</label>
-                        <button class="nb-back-btn" id="set-fetch-models" type="button">获取模型列表</button>
+                  <div class="xd-card" id="xd-mod-edit-injection-box">
+                    <label class="xd-label">插入位置 (Injection Position)</label>
+                    <select class="set-select" id="xd-mod-edit-inj-pos">
+                      <option value="0">相对位置 (Relative)</option>
+                      <option value="1">聊天内深度插入 (@D / In-Chat)</option>
+                    </select>
+                    <div id="xd-mod-edit-depth-row" style="display:none; gap:8px; margin-top:4px;">
+                      <div style="flex:1; display:flex; flex-direction:column; gap:3px;">
+                        <label class="xd-label">插入深度 (@D)</label>
+                        <input type="number" min="0" step="1" class="set-input" id="xd-mod-edit-inj-depth" value="4" />
                       </div>
-                      <div class="xd-model-combo">
-                        <input type="text" class="set-input" id="set-api-model" placeholder="gpt-4o-mini" autocomplete="off" />
-                        <button class="xd-model-arrow-btn" id="set-model-toggle-btn" type="button" title="展开/收起模型列表">▾</button>
-                      </div>
-                      <div class="xd-model-dropdown" id="xd-model-dropdown">
-                        <input type="text" class="set-input xd-model-search" id="xd-model-search" placeholder="🔍 搜索筛选模型..." autocomplete="off" />
-                        <div class="xd-model-options" id="xd-model-options"></div>
-                      </div>
-                    </div>
-                    <div style="display:flex; gap:8px;">
-                      <div class="set-row" style="flex:1;">
-                        <label>温度 (Temp)</label>
-                        <input type="number" step="0.1" class="set-input" id="set-api-temp" />
-                      </div>
-                      <div class="set-row" style="flex:1;">
-                        <label>最大 Token</label>
-                        <input type="number" class="set-input" id="set-api-tokens" />
+                      <div style="flex:1; display:flex; flex-direction:column; gap:3px;">
+                        <label class="xd-label">排序权重 (Order)</label>
+                        <input type="number" step="1" class="set-input" id="xd-mod-edit-inj-order" value="100" />
                       </div>
                     </div>
                   </div>
-                </div>
-
-                <div class="set-section">
-                  <div class="set-sec-title"><span>📐 展开面板尺寸设置</span></div>
-                  <div class="set-row">
-                    <div class="set-row-inline">
-                      <span>面板宽度 (Width)</span>
-                      <span id="lbl-panel-w">${panelSizeConfig.width} px</span>
-                    </div>
-                    <input type="range" min="320" max="620" step="5" id="set-panel-w" value="${panelSizeConfig.width}" />
+                  <div class="xd-card" id="xd-mod-edit-marker-info" style="display:none;">
+                    <div class="xd-label">酒馆原生占位符说明</div>
+                    <div id="xd-mod-edit-marker-id" style="font-size:10.5px; font-family:monospace, sans-serif; color:#6b5218;"></div>
+                    <div id="xd-mod-edit-marker-desc" style="font-size:11px; color:#3a456b; line-height:1.5;"></div>
                   </div>
-                  <div class="set-row">
-                    <div class="set-row-inline">
-                      <span>面板高度 (Height)</span>
-                      <span id="lbl-panel-h">${panelSizeConfig.height} px</span>
-                    </div>
-                    <input type="range" min="440" max="780" step="5" id="set-panel-h" value="${panelSizeConfig.height}" />
+                  <div class="xd-card" id="xd-mod-edit-macros-box">
+                    <div class="xd-label">可用动态宏（点击插入到光标处）：</div>
+                    <div id="xd-mod-edit-macros-list" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:2px;"></div>
+                  </div>
+                  <div class="xd-card" id="xd-mod-edit-content-box" style="flex:1; display:flex; flex-direction:column;">
+                    <label class="xd-label">提示词内容 (Content)</label>
+                    <textarea class="set-input" id="xd-mod-edit-content" placeholder="输入提示词具体内容..." style="resize:vertical; min-height:150px; font-family:monospace, sans-serif; line-height:1.45;"></textarea>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-shrink:0; padding-bottom:4px;">
+                    <button type="button" class="set-btn secondary" id="xd-mod-edit-cancel-btn" style="flex:1;">取消</button>
+                    <button type="button" class="set-btn" id="xd-mod-edit-save-btn" style="flex:1;">保存修改</button>
                   </div>
                 </div>
-
-                <button class="set-btn" id="set-save-all">💾 保存全部设置</button>
               </div>
+
             </div>
           </div>
 
         </div>
       </div>
+
       <!-- 图纸制作 / 物资合并弹窗层 -->
       <div class="xd-modal-overlay" id="xd-modal-overlay"></div>
       
@@ -392,5 +520,89 @@ export function getWidgetHtml({
 
       <div class="xd-trigger-btn" title="点击打开/关闭末日面板（可自由拖拽）"></div>
     </div>
+    
+    #${CONTAINER_ID} .xd-mod-entry-btn,
+    #${CONTAINER_ID} .xd-mod-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(139, 90, 43, 0.22);
+      background: rgba(255, 250, 242, 0.85);
+      color: #4a3525;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-btn:hover,
+    #${CONTAINER_ID} .xd-mod-card:hover {
+      background: rgba(255, 246, 232, 0.98);
+      border-color: rgba(181, 93, 61, 0.45);
+    }
+    #${CONTAINER_ID} .xd-mod-entry-left,
+    #${CONTAINER_ID} .xd-mod-card-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-title,
+    #${CONTAINER_ID} .xd-mod-card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #4a3525;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #${CONTAINER_ID} .xd-mod-entry-desc,
+    #${CONTAINER_ID} .xd-mod-card-desc {
+      font-size: 11px;
+      color: #7c6756;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    #${CONTAINER_ID} .xd-mod-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #${CONTAINER_ID} .xd-mod-card-badge {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(181, 93, 61, 0.12);
+      color: #9e4b2e;
+    }
+    #${CONTAINER_ID} .xd-mod-arrow {
+      flex-shrink: 0;
+      font-size: 18px;
+      line-height: 1;
+      font-weight: 700;
+      color: #9e7b5e;
+    }
+    #${CONTAINER_ID} .xd-mod-toolbar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px 0 6px;
+      flex-shrink: 0;
+    }
+    #${CONTAINER_ID} .xd-mod-tool-btn {
+      padding: 6px 4px !important;
+      font-size: 11px !important;
+      white-space: nowrap;
+      text-align: center;
+    }
   `;
 }
