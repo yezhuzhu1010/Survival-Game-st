@@ -397,7 +397,12 @@ export function createCoreEngine({
   // ============================================================================
   // 【物资世界书同步】
   // ============================================================================
-  function loadInventorySnapshots() {
+    function loadInventorySnapshots() {
+    try {
+      const stContext = getSTContext();
+      const serverData = stContext?.extensionSettings?.[EXT_STORAGE_KEY]?.inventorySnapshots;
+      if (serverData && typeof serverData === 'object') return serverData;
+    } catch (_) {}
     try {
       const raw = (parentWin.localStorage || localStorage).getItem(INVENTORY_SNAPSHOT_KEY);
       return raw ? JSON.parse(raw) : {};
@@ -406,7 +411,20 @@ export function createCoreEngine({
 
   function saveInventorySnapshots(map) {
     try { (parentWin.localStorage || localStorage).setItem(INVENTORY_SNAPSHOT_KEY, JSON.stringify(map)); } catch (_) {}
+    try {
+      const stContext = getSTContext();
+      if (stContext?.extensionSettings) {
+        if (!stContext.extensionSettings[EXT_STORAGE_KEY]) {
+          stContext.extensionSettings[EXT_STORAGE_KEY] = {};
+        }
+        stContext.extensionSettings[EXT_STORAGE_KEY].inventorySnapshots = map;
+        if (typeof stContext.saveSettingsDebounced === 'function') {
+          stContext.saveSettingsDebounced();
+        }
+      }
+    } catch (_) {}
   }
+
 
   function isInventoryEntry(entry) { return Boolean(entry) && String(entry.name ?? entry.comment ?? '').trim() === INVENTORY_ENTRY_NAME; }
   function isVehicleItemsEntry(entry) { return Boolean(entry) && String(entry.name ?? entry.comment ?? '').trim() === VEHICLE_ITEMS_ENTRY_NAME; }
@@ -499,7 +517,112 @@ export function createCoreEngine({
     }
   }
 
-  async function saveInventoryToWorldbook(state, targetBookOverride = '') {
+    function getCurrentFloorIndex(stContext = getSTContext()) {
+    const chat = stContext?.chat;
+    return Array.isArray(chat) && chat.length > 0 ? chat.length - 1 : 0;
+  }
+
+  function recordFloorSnapshot(chatKey, floorIdx, invState, vehSet, { preInv = undefined, preVeh = undefined } = {}) {
+    if (!chatKey) return;
+    const snapshots = loadInventorySnapshots();
+    if (!snapshots[chatKey] || typeof snapshots[chatKey] !== 'object') snapshots[chatKey] = {};
+    const floorKey = String(floorIdx);
+    const existing = snapshots[chatKey][floorKey];
+    const nextRecord = {
+      inv: cloneInventoryState(invState),
+      veh: Array.from(vehSet || [])
+    };
+    if (preInv !== undefined) {
+      nextRecord.preInv = cloneInventoryState(preInv);
+    } else if (existing?.preInv) {
+      nextRecord.preInv = existing.preInv;
+    }
+    if (preVeh !== undefined) {
+      nextRecord.preVeh = Array.from(preVeh || []);
+    } else if (Array.isArray(existing?.preVeh)) {
+      nextRecord.preVeh = existing.preVeh;
+    }
+    snapshots[chatKey][floorKey] = nextRecord;
+    saveInventorySnapshots(snapshots);
+  }
+
+  async function syncWorldbookFromChatSnapshot({ isSwipe = false } = {}) {
+    const stContext = getSTContext();
+    const chatKey = getCurrentChatIdentifier(stContext);
+    const currentFloor = getCurrentFloorIndex(stContext);
+    const snapshots = loadInventorySnapshots();
+    const chatSnaps = snapshots[chatKey] && typeof snapshots[chatKey] === 'object' ? snapshots[chatKey] : null;
+
+    let restoredInv = createEmptyInventoryState();
+    let restoredVeh = new Set();
+    let dirtySnapshots = false;
+
+    if (chatSnaps) {
+      Object.keys(chatSnaps).forEach(k => {
+        const num = Number(k);
+        if (Number.isFinite(num) && num > currentFloor) {
+          delete chatSnaps[k];
+          dirtySnapshots = true;
+        }
+      });
+
+      const curKey = String(currentFloor);
+      const curSnap = chatSnaps[curKey];
+
+      if (isSwipe && curSnap) {
+        if (curSnap.preInv) {
+          restoredInv = cloneInventoryState(curSnap.preInv);
+          restoredVeh = new Set(Array.isArray(curSnap.preVeh) ? curSnap.preVeh : []);
+        } else {
+          const prevFloors = Object.keys(chatSnaps)
+            .map(Number)
+            .filter(n => Number.isFinite(n) && n < currentFloor && chatSnaps[String(n)]?.inv)
+            .sort((a, b) => b - a);
+          if (prevFloors.length > 0) {
+            const prevSnap = chatSnaps[String(prevFloors[0])];
+            restoredInv = cloneInventoryState(prevSnap.inv);
+            restoredVeh = new Set(Array.isArray(prevSnap.veh) ? prevSnap.veh : []);
+          }
+        }
+        delete chatSnaps[curKey];
+        dirtySnapshots = true;
+      } else {
+        const validFloors = Object.keys(chatSnaps)
+          .map(Number)
+          .filter(n => Number.isFinite(n) && n <= currentFloor && chatSnaps[String(n)]?.inv)
+          .sort((a, b) => b - a);
+        if (validFloors.length > 0) {
+          const latestSnap = chatSnaps[String(validFloors[0])];
+          restoredInv = cloneInventoryState(latestSnap.inv);
+          restoredVeh = new Set(Array.isArray(latestSnap.veh) ? latestSnap.veh : []);
+        }
+      }
+
+      if (dirtySnapshots) saveInventorySnapshots(snapshots);
+    }
+
+    const validPlaced = new Set();
+    const toolsObj = restoredInv.Tools || {};
+    restoredVeh.forEach(itemName => {
+      if (toolsObj[itemName] && toolsObj[itemName].qty > 0) validPlaced.add(itemName);
+    });
+
+    currentInventoryState = restoredInv;
+    placedVehicleItems = validPlaced;
+    currentInventoryBookName = getPrimaryWritableWorldbookName();
+
+    if (currentInventoryBookName) {
+      try {
+        await saveInventoryToWorldbook(currentInventoryState, currentInventoryBookName, { skipSnapshot: true });
+        await savePlacedVehicleItemsToWorldbook(currentInventoryBookName, { skipSnapshot: true });
+      } catch (e) {
+        console.warn('[末日] 按聊天快照同步世界书失败:', e);
+      }
+    }
+    uiCallbacks.onInventoryUpdated?.();
+  }
+
+  async function saveInventoryToWorldbook(state, targetBookOverride = '', { skipSnapshot = false } = {}) {
     const bookName = targetBookOverride || currentInventoryBookName || getPrimaryWritableWorldbookName();
     if (!bookName) throw new Error('未找到可写入的目标世界书，请先在酒馆中绑定或创建一个世界书');
     const contentText = formatInventoryToWorldbookText(state);
@@ -522,12 +645,16 @@ export function createCoreEngine({
     );
     currentInventoryBookName = bookName;
     currentInventoryState = cloneInventoryState(state);
+    if (!skipSnapshot) {
+      const stContext = getSTContext();
+      recordFloorSnapshot(getCurrentChatIdentifier(stContext), getCurrentFloorIndex(stContext), currentInventoryState, placedVehicleItems);
+    }
     uiCallbacks.onInventoryUpdated?.();
     refreshWorldbookStats();
     return bookName;
   }
 
-  async function savePlacedVehicleItemsToWorldbook(targetBookOverride = '') {
+  async function savePlacedVehicleItemsToWorldbook(targetBookOverride = '', { skipSnapshot = false } = {}) {
     const bookName = targetBookOverride || currentInventoryBookName || getPrimaryWritableWorldbookName();
     if (!bookName) throw new Error('未找到可写入的目标世界书，请先在酒馆中绑定或创建一个世界书');
     const contentText = formatPlacedVehicleItemsText(placedVehicleItems);
@@ -551,6 +678,10 @@ export function createCoreEngine({
         strategy: entry.strategy ? { ...entry.strategy, type: 'constant' } : entry.strategy
       })
     );
+    if (!skipSnapshot) {
+      const stContext = getSTContext();
+      recordFloorSnapshot(getCurrentChatIdentifier(stContext), getCurrentFloorIndex(stContext), currentInventoryState, placedVehicleItems);
+    }
     return bookName;
   }
 
@@ -573,32 +704,34 @@ export function createCoreEngine({
     const delta = parseInventoryDeltaFromStatus(generatedStatusText);
     if (!delta) return { updated: false, reason: 'no_block' };
 
-    const loaded = await loadInventoryFromWorldbook();
     const snapshots = loadInventorySnapshots();
     const chatKey = String(chatId || 'default');
-    if (!snapshots[chatKey]) snapshots[chatKey] = {};
-
     const floorKey = String(targetIdx);
+    const existingFloorSnap = snapshots[chatKey]?.[floorKey];
+
     let baseState;
-    if (snapshots[chatKey][floorKey]) {
-      baseState = cloneInventoryState(snapshots[chatKey][floorKey]);
+    let baseVeh = Array.from(placedVehicleItems);
+    if (existingFloorSnap?.preInv) {
+      baseState = cloneInventoryState(existingFloorSnap.preInv);
+      if (Array.isArray(existingFloorSnap.preVeh)) baseVeh = existingFloorSnap.preVeh;
     } else {
-      baseState = cloneInventoryState(loaded.state);
-      snapshots[chatKey][floorKey] = baseState;
-      saveInventorySnapshots(snapshots);
+      baseState = cloneInventoryState(currentInventoryState);
     }
 
     const nextState = applyInventoryDelta(baseState, delta);
-    if (!delta.hasAnyChange && loaded.found) {
+    if (!delta.hasAnyChange) {
       currentInventoryState = nextState;
+      recordFloorSnapshot(chatKey, targetIdx, nextState, placedVehicleItems, { preInv: baseState, preVeh: baseVeh });
       uiCallbacks.onInventoryUpdated?.();
       return { updated: false, reason: 'no_change' };
     }
 
-    const savedBook = await saveInventoryToWorldbook(nextState, loaded.bookName);
+    const savedBook = await saveInventoryToWorldbook(nextState, '', { skipSnapshot: true });
     await pruneAndSyncPlacedVehicleItems(savedBook);
+    recordFloorSnapshot(chatKey, targetIdx, currentInventoryState, placedVehicleItems, { preInv: baseState, preVeh: baseVeh });
     return { updated: true, bookName: savedBook };
   }
+
 
   // ============================================================================
   // 【多预设存储管理】
@@ -1663,15 +1796,32 @@ export function createCoreEngine({
       uiCallbacks.onWorldbookStatsUpdated?.();
     };
 
+        let syncSnapshotTimer = null;
+    const scheduleSnapshotSync = (opts = {}, delay = 180) => {
+      if (syncSnapshotTimer) clearTimeout(syncSnapshotTimer);
+      syncSnapshotTimer = setTimeout(() => {
+        syncWorldbookFromChatSnapshot(opts);
+      }, delay);
+    };
+
     const onChatChanged = () => {
       if (isStatusRunning) abortCurrentStatusRun('脚本运行中断');
       lastStoryActivatedEntries = [];
       lastAutoProcessedSignature = '';
       refreshWorldbookStats();
-      loadInventoryFromWorldbook();
+      scheduleSnapshotSync({ isSwipe: false }, 220);
     };
 
     const onInterruptingChatAction = () => { if (isStatusRunning) abortCurrentStatusRun('脚本运行中断'); };
+    const onMessageDeleted = () => {
+      if (isStatusRunning) abortCurrentStatusRun('脚本运行中断');
+      scheduleSnapshotSync({ isSwipe: false }, 180);
+    };
+    const onMessageSwiped = () => {
+      if (isStatusRunning) abortCurrentStatusRun('脚本运行中断');
+      scheduleSnapshotSync({ isSwipe: true }, 180);
+    };
+
     const onGenerationStarted = (type, _options, dryRun) => { if (!dryRun && type !== 'quiet' && isStatusRunning) abortCurrentStatusRun('脚本运行中断'); };
     const onMessageReceived = () => {
       if (isStatusRunning) { abortCurrentStatusRun('脚本运行中断'); return; }
@@ -1702,8 +1852,8 @@ export function createCoreEngine({
     bindOne(eventTypes?.CHAT_CHANGED || 'chat_id_changed', 'CHAT_CHANGED', onChatChanged);
     bindOne(eventTypes?.MESSAGE_SENT || 'message_sent', 'MESSAGE_SENT', onInterruptingChatAction);
     bindOne(eventTypes?.USER_MESSAGE_RENDERED || 'user_message_rendered', 'USER_MESSAGE_RENDERED', onInterruptingChatAction);
-    bindOne(eventTypes?.MESSAGE_SWIPED || 'message_swiped', 'MESSAGE_SWIPED', onInterruptingChatAction);
-    bindOne(eventTypes?.MESSAGE_DELETED || 'message_deleted', 'MESSAGE_DELETED', onInterruptingChatAction);
+        bindOne(eventTypes?.MESSAGE_SWIPED || 'message_swiped', 'MESSAGE_SWIPED', onMessageSwiped);
+    bindOne(eventTypes?.MESSAGE_DELETED || 'message_deleted', 'MESSAGE_DELETED', onMessageDeleted);
     bindOne(eventTypes?.GENERATION_STARTED || 'generation_started', 'GENERATION_STARTED', onGenerationStarted);
     bindOne(eventTypes?.MESSAGE_RECEIVED || 'message_received', 'MESSAGE_RECEIVED', onMessageReceived);
 
