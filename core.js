@@ -1457,14 +1457,8 @@ export function createCoreEngine({
     const latestAiIdx = findLatestAiMessageIndex(chat);
     const vehicleLv = detectCurrentVehicleLevel();
 
-    const gachaSlotsText = (slots || []).map((s, i) => {
-      const hint = s.rarity === '顶级'
-        ? '（核心大奖：强力武器防具 / 重要载具或科技图纸 / 珍稀秘制大餐菜谱 / 神奇的蛋 四选一）'
-        : (s.rarity === '高级'
-          ? '（稀缺药品 / 高阶材料 / 实用车载工具 / 生活图纸 / 进阶特色菜谱）'
-          : '（日常食水 / 基础建材耗材 / 简易末日菜谱）');
-      return `${i + 1}. [${s.rarity}] ${hint}`;
-    }).join('\n');
+        const gachaSlotsText = (slots || []).map((s, i) => `${i + 1}. [${s.rarity}]`).join('\n');
+
 
     const seenUidKeys = new Set(), seenContentKeys = new Set(), mergedWbEntries = [];
     const pushUniqueWb = (entry) => {
@@ -1555,6 +1549,14 @@ export function createCoreEngine({
     return 'SpecialItems';
   }
 
+    function normalizeStrictGachaUnit(rawUnit) {
+    const u = String(rawUnit ?? '').trim();
+    const low = u.toLowerCase();
+    if (low === 'l' || u === '升') return 'L';
+    if (low === 'kg' || u === '公斤' || u === '千克') return 'kg';
+    return '个';
+  }
+
   function parseGachaResult(rawText, slots = []) {
     const str = String(rawText ?? '');
     const outerMatch = str.match(/<gacha_result>([\s\S]*?)<\/gacha_result>/i);
@@ -1602,7 +1604,10 @@ export function createCoreEngine({
           if (parsedQty > 0) qty = parsedQty;
         }
       }
-      const unit = unitMatch && !isEmptyValueText(unitMatch[1]) ? unitMatch[1].trim() : (catKey === 'Blueprints' ? '张' : '');
+
+      const rawUnit = unitMatch && !isEmptyValueText(unitMatch[1]) ? unitMatch[1].trim() : '';
+      const unit = catKey === 'Coins' ? '' : (catKey === 'Blueprints' ? '个' : normalizeStrictGachaUnit(rawUnit));
+      if (unit === '个') qty = Math.max(1, Math.round(qty));
 
       let finalName = rawName;
       let recipe = [];
@@ -1613,6 +1618,13 @@ export function createCoreEngine({
         const bpInfo = extractBlueprintInfo(rawName);
         if (bpInfo.name) finalName = bpInfo.name;
         if (recipe.length === 0 && bpInfo.recipe.length > 0) recipe = bpInfo.recipe;
+        recipe = recipe
+          .map(r => {
+            const ru = normalizeStrictGachaUnit(r.unit);
+            const rq = ru === '个' ? Math.max(1, Math.round(roundQty(r.qty))) : roundQty(r.qty);
+            return { name: String(r.name || '').trim(), qty: rq, unit: ru };
+          })
+          .filter(r => r.name && r.qty > 0);
       }
 
       results.push({
@@ -1629,6 +1641,7 @@ export function createCoreEngine({
 
     return results;
   }
+
 
   function bindTavernEventListeners() {
     let debounceTimer = null;
@@ -1713,6 +1726,8 @@ export function createCoreEngine({
     cloneDefaultStatusPrompts, cloneDefaultDisassemblePrompts, savePlotStore,
     getActivePreset, getModulePrompts, setModulePrompts, resetModulePrompts, parseImportedPresetJson,
     abortCurrentStatusRun, runStatusBarUpdate,
+    getCurrentChatId: () => getCurrentChatIdentifier(getSTContext()),
+    getCurrentChatId: () => getCurrentChatIdentifier(getSTContext()),
     detectCurrentVehicleLevel, buildDisassembleMessages, parseDisassembleResult,
     buildGachaMessages, parseGachaResult,
     bindTavernEventListeners

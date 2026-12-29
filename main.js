@@ -227,8 +227,8 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
   const gachaUI = createGachaModule({
     $container, $parent, parentWin, $modalOverlay, escapeHtml, notify, INVENTORY_CATEGORIES,
     roundQty: invUtils.roundQty, formatQty: invUtils.formatQty, cloneInventoryState: invUtils.cloneInventoryState,
-    extractBlueprintInfo: invUtils.extractBlueprintInfo, formatBlueprintRecipe: invUtils.formatBlueprintRecipe,
-    getCurrentInventoryState: core.getCurrentInventoryState, getCurrentInventoryBookName: core.getCurrentInventoryBookName,
+        extractBlueprintInfo: invUtils.extractBlueprintInfo, formatBlueprintRecipe: invUtils.formatBlueprintRecipe,
+    getCurrentInventoryState: core.getCurrentInventoryState, getCurrentChatId: core.getCurrentChatId,
     loadInventoryFromWorldbook: core.loadInventoryFromWorldbook, saveInventoryToWorldbook: core.saveInventoryToWorldbook,
     buildGachaMessages: core.buildGachaMessages, callAIMessages, parseGachaResult: core.parseGachaResult,
     stApiConfig, getActiveModalState: () => activeModalState, setActiveModalState: (val) => { activeModalState = val; },

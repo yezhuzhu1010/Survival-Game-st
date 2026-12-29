@@ -222,9 +222,8 @@ export function getWidgetHtml({
                   <span>🪙</span>
                   <span id="xd-gacha-coins-val">0</span>
                 </div>
-                <div class="xd-gacha-top-actions">
-                  <button type="button" class="xd-gacha-chip-btn" id="xd-gacha-refresh-btn" title="同步最新求生币">🔄</button>
-                  <button type="button" class="xd-gacha-chip-btn" id="xd-gacha-prob-btn">🔍 概率预览</button>
+                                <div class="xd-gacha-top-actions">
+                  <button type="button" class="xd-gacha-chip-btn" id="xd-gacha-refresh-btn" title="同步最新求生币">刷新余额</button>
                 </div>
               </div>
 

@@ -1806,14 +1806,23 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       gap: 8px;
       flex-shrink: 0;
     }
-    #${CONTAINER_ID} .xd-gacha-carousel-wrap {
+        #${CONTAINER_ID} .xd-gacha-carousel-wrap {
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 4px 2px;
+      gap: 7px;
+      padding: 18px 10px;
+      border-radius: 18px;
+      background: radial-gradient(ellipse at center, rgba(102, 74, 62, 0.24) 0%, rgba(102, 74, 62, 0.1) 100%);
       touch-action: pan-y;
+      transition: background 0.25s ease;
+    }
+    #${CONTAINER_ID} .xd-gacha-carousel-wrap.rarity-high {
+      background: radial-gradient(ellipse at center, rgba(112, 68, 168, 0.24) 0%, rgba(86, 56, 120, 0.1) 100%);
+    }
+    #${CONTAINER_ID} .xd-gacha-carousel-wrap.rarity-top {
+      background: radial-gradient(ellipse at center, rgba(196, 134, 24, 0.28) 0%, rgba(116, 76, 36, 0.12) 100%);
     }
     #${CONTAINER_ID} .xd-gacha-nav-arrow {
       width: 28px !important;
@@ -1830,6 +1839,7 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       justify-content: center;
       flex-shrink: 0;
       padding: 0 !important;
+      z-index: 2;
     }
     #${CONTAINER_ID} .xd-gacha-nav-arrow:disabled {
       opacity: 0.32;
@@ -1850,20 +1860,52 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       overflow: hidden;
     }
     #${CONTAINER_ID} .xd-gacha-card.rarity-common {
-      background: linear-gradient(160deg, #fffdf9 0%, #f5e9dc 100%);
-      border: 2px solid #cbb19c;
-      box-shadow: 0 6px 16px rgba(96, 68, 52, 0.14);
+      background: linear-gradient(160deg, #ffffff 0%, #f7eee4 100%);
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.82), 0 0 22px 4px rgba(255, 252, 245, 0.45);
+      animation: xdGachaGlowWhite 2.8s ease-in-out infinite alternate;
     }
     #${CONTAINER_ID} .xd-gacha-card.rarity-high {
-      background: linear-gradient(160deg, #fbf7ff 0%, #ede0fb 100%);
-      border: 2px solid #9672c4;
-      box-shadow: 0 6px 18px rgba(124, 84, 178, 0.22);
+      background: linear-gradient(160deg, #fcf8ff 0%, #eadbfb 100%);
+      border: 2px solid #9c6be0;
+      box-shadow: 0 0 14px 3px rgba(164, 104, 252, 0.62), 0 0 28px 6px rgba(138, 76, 224, 0.32);
+      animation: xdGachaGlowPurple 2.2s ease-in-out infinite alternate;
     }
     #${CONTAINER_ID} .xd-gacha-card.rarity-top {
-      background: linear-gradient(155deg, #fffdf0 0%, #fce8b2 55%, #f7d683 100%);
-      border: 2.2px solid #c98a1e;
-      box-shadow: 0 8px 22px rgba(201, 138, 30, 0.36), inset 0 0 12px rgba(255, 250, 224, 0.78);
+      background: linear-gradient(155deg, #fffef2 0%, #fde6a8 52%, #f6ce6b 100%);
+      border: 2.2px solid #e09a1e;
+      box-shadow: 0 0 16px 4px rgba(255, 200, 48, 0.85), 0 0 34px 8px rgba(238, 158, 20, 0.48), inset 0 0 14px rgba(255, 252, 224, 0.85);
+      animation: xdGachaGlowGold 1.9s ease-in-out infinite alternate;
     }
+    #${CONTAINER_ID} .xd-gacha-card.rarity-top::after {
+      content: '';
+      position: absolute;
+      top: -40%;
+      left: -80%;
+      width: 55%;
+      height: 180%;
+      background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 252, 224, 0.58) 50%, rgba(255, 255, 255, 0) 100%);
+      transform: rotate(18deg);
+      pointer-events: none;
+      animation: xdGachaGoldSweep 2.6s ease-in-out infinite;
+    }
+    @keyframes xdGachaGlowWhite {
+      from { box-shadow: 0 0 9px 1px rgba(255, 255, 255, 0.65), 0 0 18px 2px rgba(255, 252, 245, 0.32); }
+      to { box-shadow: 0 0 15px 3px rgba(255, 255, 255, 0.95), 0 0 26px 6px rgba(255, 252, 245, 0.58); }
+    }
+    @keyframes xdGachaGlowPurple {
+      from { box-shadow: 0 0 11px 2px rgba(164, 104, 252, 0.5), 0 0 22px 4px rgba(138, 76, 224, 0.24); }
+      to { box-shadow: 0 0 18px 4px rgba(176, 114, 255, 0.85), 0 0 34px 8px rgba(145, 80, 238, 0.48); }
+    }
+    @keyframes xdGachaGlowGold {
+      from { box-shadow: 0 0 14px 3px rgba(255, 198, 46, 0.72), 0 0 28px 6px rgba(238, 158, 20, 0.38), inset 0 0 12px rgba(255, 252, 224, 0.75); }
+      to { box-shadow: 0 0 22px 6px rgba(255, 214, 72, 0.98), 0 0 42px 11px rgba(242, 166, 24, 0.62), inset 0 0 18px rgba(255, 253, 232, 0.95); }
+    }
+    @keyframes xdGachaGoldSweep {
+      0% { left: -85%; }
+      55%, 100% { left: 145%; }
+    }
+
     #${CONTAINER_ID} .xd-gacha-card-top {
       display: flex;
       align-items: center;
@@ -1966,7 +2008,7 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 4px 0 2px;
+      padding: 6px 0 2px;
       flex-wrap: wrap;
     }
     #${CONTAINER_ID} .xd-gacha-dot {
@@ -1990,7 +2032,8 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
     #${CONTAINER_ID} .xd-gacha-grid-list {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
+      padding: 4px;
     }
     #${CONTAINER_ID} .xd-gacha-mini-card {
       padding: 8px 10px;
@@ -2000,9 +2043,21 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       flex-direction: column;
       gap: 4px;
     }
-    #${CONTAINER_ID} .xd-gacha-mini-card.rarity-common { background: #faf0e6; border: 1.4px solid #d4bba8; }
-    #${CONTAINER_ID} .xd-gacha-mini-card.rarity-high { background: #f5ecff; border: 1.4px solid #a280cc; }
-    #${CONTAINER_ID} .xd-gacha-mini-card.rarity-top { background: #fff3cf; border: 1.6px solid #d1901f; }
+    #${CONTAINER_ID} .xd-gacha-mini-card.rarity-common {
+      background: #fffcf8;
+      border: 1.4px solid #dfd0c3;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(102, 72, 58, 0.1);
+    }
+    #${CONTAINER_ID} .xd-gacha-mini-card.rarity-high {
+      background: #f5ecff;
+      border: 1.5px solid #9f72d4;
+      box-shadow: 0 0 10px rgba(159, 114, 212, 0.38);
+    }
+    #${CONTAINER_ID} .xd-gacha-mini-card.rarity-top {
+      background: #fff3cf;
+      border: 1.7px solid #dc971e;
+      box-shadow: 0 0 12px rgba(242, 174, 32, 0.52);
+    }
     #${CONTAINER_ID} .xd-gacha-mini-top {
       display: flex;
       align-items: center;
@@ -2024,46 +2079,7 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       color: #7c5e50;
       line-height: 1.4;
     }
-
-    /* 概率预览弹窗 */
-    #${CONTAINER_ID} .xd-gacha-prob-card {
-      border-radius: 12px;
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    #${CONTAINER_ID} .xd-gacha-prob-card.rarity-common { background: #f8ede2; border: 1.4px solid #d4bba8; }
-    #${CONTAINER_ID} .xd-gacha-prob-card.rarity-high { background: #f4ebff; border: 1.4px solid #a787cf; }
-    #${CONTAINER_ID} .xd-gacha-prob-card.rarity-top { background: #fff4d2; border: 1.5px solid #cf8f20; }
-    #${CONTAINER_ID} .xd-gacha-prob-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    #${CONTAINER_ID} .xd-gacha-prob-rate {
-      font-family: monospace, sans-serif;
-      font-size: 12px;
-      font-weight: 900;
-      color: #5e4135;
-    }
-    #${CONTAINER_ID} .xd-gacha-prob-desc {
-      font-size: 11.5px;
-      line-height: 1.45;
-      color: #6b4e41;
-    }
-    #${CONTAINER_ID} .xd-gacha-prob-note {
-      background: #f5e9de;
-      border: 1px dashed #c8ad98;
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 11px;
-      line-height: 1.55;
-      color: #6b4e41;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
   `;
 }
+
 

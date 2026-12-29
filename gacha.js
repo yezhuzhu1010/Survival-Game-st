@@ -4,8 +4,16 @@ const GACHA_BTN_10_IMG = 'https://img.baibai.cv/f/gPZXcG/1000159909.png';
 
 const COST_SINGLE = 50;
 const COST_TEN = 490;
-const PITY_STORAGE_KEY = 'xiandao_gacha_pity_v1';
-const PENDING_STORAGE_KEY = 'xiandao_gacha_pending_v1';
+const PITY_STORAGE_KEY = 'xiandao_gacha_pity_chat_v1';
+const PENDING_STORAGE_KEY = 'xiandao_gacha_pending_chat_v1';
+
+function normalizeStrictUnit(rawUnit) {
+  const u = String(rawUnit ?? '').trim();
+  const low = u.toLowerCase();
+  if (low === 'l' || u === '升') return 'L';
+  if (low === 'kg' || u === '公斤' || u === '千克') return 'kg';
+  return '个';
+}
 
 export function createGachaModule({
   $container,
@@ -21,7 +29,7 @@ export function createGachaModule({
   extractBlueprintInfo,
   formatBlueprintRecipe,
   getCurrentInventoryState,
-  getCurrentInventoryBookName,
+  getCurrentChatId,
   loadInventoryFromWorldbook,
   saveInventoryToWorldbook,
   buildGachaMessages,
@@ -38,8 +46,10 @@ export function createGachaModule({
   let touchStartX = 0;
   let touchStartY = 0;
 
-  function getBookKey() {
-    return String(getCurrentInventoryBookName() || '__default__').trim() || '__default__';
+  // 按当前对话 ID 隔离存档：开启新对话自动重置保底与暂存
+  function getChatStorageKey() {
+    const cid = String(getCurrentChatId?.() || '').trim();
+    return cid || '__default_chat__';
   }
 
   function loadJsonStorage(key) {
@@ -57,29 +67,29 @@ export function createGachaModule({
     } catch (_) {}
   }
 
-  // 后台隐藏保底计数（不向前端展示）
+  // 后台隐藏保底计数（不向前端展示，新对话默认为 0）
   function getHiddenPityCount() {
     const map = loadJsonStorage(PITY_STORAGE_KEY);
-    const val = Number(map[getBookKey()]);
+    const val = Number(map[getChatStorageKey()]);
     return Number.isFinite(val) && val >= 0 ? Math.min(49, Math.floor(val)) : 0;
   }
 
   function setHiddenPityCount(nextVal) {
     const map = loadJsonStorage(PITY_STORAGE_KEY);
-    map[getBookKey()] = Math.max(0, Math.min(49, Math.floor(Number(nextVal) || 0)));
+    map[getChatStorageKey()] = Math.max(0, Math.min(49, Math.floor(Number(nextVal) || 0)));
     saveJsonStorage(PITY_STORAGE_KEY, map);
   }
 
-  // 已扣币但尚未点击确认入库的卡片暂存（防刷新/误切页丢货）
+  // 已扣币但尚未点击确认入库的卡片暂存（按对话隔离）
   function getPendingCards() {
     const map = loadJsonStorage(PENDING_STORAGE_KEY);
-    const list = map[getBookKey()];
+    const list = map[getChatStorageKey()];
     return Array.isArray(list) && list.length > 0 ? list : [];
   }
 
   function setPendingCards(cards) {
     const map = loadJsonStorage(PENDING_STORAGE_KEY);
-    const key = getBookKey();
+    const key = getChatStorageKey();
     if (Array.isArray(cards) && cards.length > 0) map[key] = cards;
     else delete map[key];
     saveJsonStorage(PENDING_STORAGE_KEY, map);
@@ -161,50 +171,6 @@ export function createGachaModule({
     $btn10.prop('disabled', disableAll || coins < COST_TEN).toggleClass('is-disabled', disableAll || coins < COST_TEN);
   }
 
-  function renderProbPreviewModal() {
-    setActiveModalState({ type: 'gacha_prob' });
-    $modalOverlay.html(`
-      <div class="xd-craft-dialog xd-gacha-prob-dialog">
-        <button type="button" class="xd-craft-close" id="xd-modal-close-btn">×</button>
-        <div class="xd-craft-header">
-          <span class="xd-craft-spark">✦·</span>
-          <span class="xd-craft-title">扭蛋概率预览</span>
-          <span class="xd-craft-spark">·✦</span>
-        </div>
-        <div class="xd-craft-body" style="gap:8px;">
-          <div class="xd-gacha-prob-card rarity-top">
-            <div class="xd-gacha-prob-head">
-              <span class="xd-gacha-rarity-pill rarity-top">★ 顶级</span>
-              <span class="xd-gacha-prob-rate">基础 2%</span>
-            </div>
-            <div class="xd-gacha-prob-desc">强力武器防具、核心载具/科技图纸、珍稀秘制大餐菜谱，或蕴含未知生机的「神奇的蛋」。</div>
-          </div>
-          <div class="xd-gacha-prob-card rarity-high">
-            <div class="xd-gacha-prob-head">
-              <span class="xd-gacha-rarity-pill rarity-high">✦ 高级</span>
-              <span class="xd-gacha-prob-rate">基础 10%</span>
-            </div>
-            <div class="xd-gacha-prob-desc">稀缺药品、高阶工业材料、实用车载工具、生活图纸，以及进阶恢复/御寒类特色末日菜谱。</div>
-          </div>
-          <div class="xd-gacha-prob-card rarity-common">
-            <div class="xd-gacha-prob-head">
-              <span class="xd-gacha-rarity-pill rarity-common">普通</span>
-              <span class="xd-gacha-prob-rate">基础 88%</span>
-            </div>
-            <div class="xd-gacha-prob-desc">日常食水、常规基础建材与耗材，以及便携简易末日菜谱。</div>
-          </div>
-          <div class="xd-gacha-prob-note">
-            <div><strong>• 消耗规则：</strong>单抽 50 求生币 / 十连 490 求生币（不限次数）。</div>
-            <div><strong>• 保底机制：</strong>每累计 50 抽必出「顶级」奖励；抽数累积后出货率会逐步提升，获得顶级奖励后重新计算。</div>
-            <div><strong>• 菜谱与图纸：</strong>菜谱归入「图纸」分类，确认收下后可直接在工作台查看配方并制作。</div>
-          </div>
-        </div>
-        <button type="button" class="xd-craft-secondary-btn" id="xd-gacha-prob-close-btn">我知道了</button>
-      </div>
-    `);
-    $modalOverlay.addClass('open');
-  }
-
   function renderGachaResultModal() {
     const state = getActiveModalState();
     if (!state || state.type !== 'gacha_result') return;
@@ -225,7 +191,8 @@ export function createGachaModule({
       const gridCards = cards.map((c, i) => {
         const rm = getRarityMeta(c.rarity);
         const cat = getCategoryDisplay(c.catKey);
-        const qtyStr = c.catKey === 'Coins' ? `+${formatQty(c.qty)}` : `×${formatQty(c.qty)}${c.unit || ''}`;
+        const unit = c.catKey === 'Coins' ? '' : normalizeStrictUnit(c.unit);
+        const qtyStr = c.catKey === 'Coins' ? `+${formatQty(c.qty)}` : `×${formatQty(c.qty)}${unit}`;
         return `
           <div class="xd-gacha-mini-card ${rm.cls}" data-idx="${i}">
             <div class="xd-gacha-mini-top">
@@ -242,7 +209,8 @@ export function createGachaModule({
       const cur = cards[idx];
       const rm = getRarityMeta(cur.rarity);
       const cat = getCategoryDisplay(cur.catKey);
-      const qtyStr = cur.catKey === 'Coins' ? `+${formatQty(cur.qty)} 求生币` : `×${formatQty(cur.qty)}${cur.unit || ''}`;
+      const unit = cur.catKey === 'Coins' ? '' : normalizeStrictUnit(cur.unit);
+      const qtyStr = cur.catKey === 'Coins' ? `+${formatQty(cur.qty)} 求生币` : `×${formatQty(cur.qty)}${unit}`;
       const recipeText = (cur.catKey === 'Blueprints' && Array.isArray(cur.recipe) && cur.recipe.length > 0)
         ? formatBlueprintRecipe(cur.recipe)
         : '';
@@ -257,7 +225,7 @@ export function createGachaModule({
       ` : '';
 
       bodyHtml = `
-        <div class="xd-gacha-carousel-wrap" id="xd-gacha-swipe-area">
+        <div class="xd-gacha-carousel-wrap ${rm.cls}" id="xd-gacha-swipe-area">
           ${isMulti ? `<button type="button" class="xd-gacha-nav-arrow left" id="xd-gacha-prev-btn" ${idx === 0 ? 'disabled' : ''}>‹</button>` : ''}
           <div class="xd-gacha-card ${rm.cls}">
             <div class="xd-gacha-card-top">
@@ -355,7 +323,7 @@ export function createGachaModule({
         return;
       }
 
-      // 出卡成功瞬间：立刻扣除求生币 + 保存暗保底 + 暂存待领卡片
+      // 出卡成功瞬间：立刻扣除求生币 + 保存当前对话暗保底 + 暂存待领卡片
       const latestLoaded = await loadInventoryFromWorldbook();
       const deductedState = cloneInventoryState(latestLoaded.state);
       if (roundQty(deductedState.Coins || 0) < cost) {
@@ -389,7 +357,6 @@ export function createGachaModule({
   // 页面按钮事件
   $container.on('click', '#xd-gacha-pull-1', () => runGachaDraw(1));
   $container.on('click', '#xd-gacha-pull-10', () => runGachaDraw(10));
-  $container.on('click', '#xd-gacha-prob-btn', () => renderProbPreviewModal());
   $container.on('click', '#xd-gacha-pending-bar', () => openPendingCardsModal());
 
   $container.on('click', '#xd-gacha-abort-btn', () => {
@@ -405,23 +372,17 @@ export function createGachaModule({
 
   $container.on('click', '#xd-gacha-refresh-btn', async function () {
     const $btn = $parent(this);
-    const oldText = $btn.text();
-    $btn.prop('disabled', true).text('...');
+    $btn.prop('disabled', true).text('刷新中...');
     try {
       await loadInventoryFromWorldbook();
       renderGachaView();
       notify('success', '已同步最新求生币余额', '末日 · 扭蛋机');
     } finally {
-      $btn.prop('disabled', false).text(oldText);
+      $btn.prop('disabled', false).text('刷新余额');
     }
   });
 
   // 弹窗交互事件
-  $modalOverlay.on('click', '#xd-gacha-prob-close-btn', () => {
-    const st = getActiveModalState();
-    if (st?.type === 'gacha_prob') closeXdModal();
-  });
-
   $modalOverlay.on('click', '#xd-gacha-prev-btn', () => {
     const st = getActiveModalState();
     if (!st || st.type !== 'gacha_result') return;
@@ -487,7 +448,7 @@ export function createGachaModule({
     }
   });
 
-  // 确认收下并写入对应物资框
+  // 确认收下并写入对应物资框（强制对齐 L / kg / 个）
   $modalOverlay.on('click', '#xd-gacha-claim-btn', async function () {
     const st = getActiveModalState();
     if (!st || st.type !== 'gacha_result') return;
@@ -505,7 +466,7 @@ export function createGachaModule({
       const nextState = cloneInventoryState(loaded.state);
 
       cards.forEach(c => {
-        const qty = roundQty(c.qty);
+        let qty = roundQty(c.qty);
         if (qty <= 0) return;
 
         if (c.catKey === 'Coins') {
@@ -515,26 +476,36 @@ export function createGachaModule({
 
         const catKey = INVENTORY_CATEGORIES.some(cat => cat.key === c.catKey) ? c.catKey : 'SpecialItems';
         const isBp = catKey === 'Blueprints';
+        const strictUnit = isBp ? '个' : normalizeStrictUnit(c.unit);
+        if (strictUnit === '个') qty = Math.max(1, Math.round(qty));
+
         let finalName = String(c.name || '').trim();
         let recipe = Array.isArray(c.recipe) ? c.recipe : [];
         if (isBp) {
           const bpInfo = extractBlueprintInfo(finalName);
           if (bpInfo.name) finalName = bpInfo.name;
           if (recipe.length === 0 && bpInfo.recipe.length > 0) recipe = bpInfo.recipe;
+          recipe = recipe
+            .map(r => {
+              const ru = normalizeStrictUnit(r.unit);
+              const rq = ru === '个' ? Math.max(1, Math.round(roundQty(r.qty))) : roundQty(r.qty);
+              return { name: String(r.name || '').trim(), qty: rq, unit: ru };
+            })
+            .filter(r => r.name && r.qty > 0);
         }
         if (!finalName) return;
 
         const exist = nextState[catKey][finalName];
         if (exist) {
           exist.qty = roundQty(exist.qty + qty);
-          if (!exist.unit && c.unit) exist.unit = c.unit;
+          exist.unit = exist.unit ? normalizeStrictUnit(exist.unit) : strictUnit;
           if (isBp && recipe.length > 0 && (!exist.recipe || exist.recipe.length === 0)) {
             exist.recipe = recipe;
           }
         } else {
           nextState[catKey][finalName] = isBp
-            ? { qty, unit: c.unit || '张', recipe }
-            : { qty, unit: c.unit || '' };
+            ? { qty, unit: '个', recipe }
+            : { qty, unit: strictUnit };
         }
       });
 
