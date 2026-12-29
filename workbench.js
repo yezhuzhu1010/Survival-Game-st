@@ -14,6 +14,7 @@ export function createWorkbenchModule({
   detectCurrentVehicleLevel,
   openBlueprintCraftModal,
   openWorkbenchRecipeModal,
+  renderCookingPane,
   loadInventoryFromWorldbook,
   saveInventoryToWorldbook,
   pruneAndSyncPlacedVehicleItems,
@@ -132,7 +133,7 @@ export function createWorkbenchModule({
     const inv = getCurrentInventoryState();
     let htmlStr = '';
     INVENTORY_CATEGORIES.forEach(cat => {
-      if (cat.key === 'Blueprints') return;
+      if (cat.key === 'Blueprints' || cat.key === 'Recipes') return;
       const entries = Object.entries(inv[cat.key] || {});
       const itemsHtml = entries.length > 0
         ? entries.map(([name, item]) => {
@@ -186,12 +187,13 @@ export function createWorkbenchModule({
       $parent(this).toggleClass('active', t === workbenchSubTab);
     });
 
-    const isCraft = workbenchSubTab === 'craft';
-    $container.find('#xd-wb-craft-pane').css('display', isCraft ? 'flex' : 'none');
-    $container.find('#xd-wb-disassemble-pane').css('display', isCraft ? 'none' : 'flex');
+     $container.find('#xd-wb-craft-pane').css('display', workbenchSubTab === 'craft' ? 'flex' : 'none');
+ $container.find('#xd-wb-cooking-pane').css('display', workbenchSubTab === 'cooking' ? 'flex' : 'none');
+ $container.find('#xd-wb-disassemble-pane').css('display', workbenchSubTab === 'disassemble' ? 'flex' : 'none');
 
-    renderWorkbenchCraftPane(vehicleLv);
-    renderWorkbenchDisassemblePane();
+ renderWorkbenchCraftPane(vehicleLv);
+ renderCookingPane?.();
+ renderWorkbenchDisassemblePane();
   }
 
   $container.on('click', '#xd-wb-subtabs .xd-seg-tab-btn', function () {

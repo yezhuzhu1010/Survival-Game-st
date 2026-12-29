@@ -7,6 +7,19 @@ const COST_TEN = 490;
 const PITY_STORAGE_KEY = 'xiandao_gacha_pity_chat_v1';
 const PENDING_STORAGE_KEY = 'xiandao_gacha_pending_chat_v1';
 
+// 爆率与隐藏保底参数表（以后想微调爆率，直接改这里的数字即可）
+const GACHA_RATES = {
+  topBase: 2,        // 顶级基础爆率（%）
+  topSoftStart: 30,  // 连续多少抽没出顶级后，开始加概率
+  topSoftStep: 5,    // 超过上面抽数后，每抽顶级爆率增加（%）
+  topHardPity: 50,   // 第多少抽 100% 必出顶级
+
+  highBase: 10,      // 高级基础爆率（%）
+  highStep: 1,       // 每抽没出高级，下一抽高级爆率增加（%）
+  highMax: 100       // 高级爆率上限（%）
+};
+
+
 function normalizeStrictUnit(rawUnit) {
   const u = String(rawUnit ?? '').trim();
   const low = u.toLowerCase();
@@ -67,16 +80,34 @@ export function createGachaModule({
     } catch (_) {}
   }
 
-  // 后台隐藏保底计数（不向前端展示，新对话默认为 0）
+  // 后台隐藏保底计数（分别记录顶级与高级未出抽数，兼容旧存档，新对话默认为 0）
   function getHiddenPityCount() {
     const map = loadJsonStorage(PITY_STORAGE_KEY);
-    const val = Number(map[getChatStorageKey()]);
-    return Number.isFinite(val) && val >= 0 ? Math.min(49, Math.floor(val)) : 0;
+    const raw = map[getChatStorageKey()];
+    const maxTop = Math.max(0, GACHA_RATES.topHardPity - 1);
+    if (typeof raw === 'number') {
+      return { top: Number.isFinite(raw) && raw >= 0 ? Math.min(maxTop, Math.floor(raw)) : 0, high: 0 };
+    }
+    if (raw && typeof raw === 'object') {
+      const top = Number(raw.top);
+      const high = Number(raw.high);
+      return {
+        top: Number.isFinite(top) && top >= 0 ? Math.min(maxTop, Math.floor(top)) : 0,
+        high: Number.isFinite(high) && high >= 0 ? Math.min(100, Math.floor(high)) : 0
+      };
+    }
+    return { top: 0, high: 0 };
   }
 
-  function setHiddenPityCount(nextVal) {
+  function setHiddenPityCount(nextState) {
     const map = loadJsonStorage(PITY_STORAGE_KEY);
-    map[getChatStorageKey()] = Math.max(0, Math.min(49, Math.floor(Number(nextVal) || 0)));
+    const maxTop = Math.max(0, GACHA_RATES.topHardPity - 1);
+    const top = Number(nextState?.top);
+    const high = Number(nextState?.high);
+    map[getChatStorageKey()] = {
+      top: Number.isFinite(top) && top >= 0 ? Math.min(maxTop, Math.floor(top)) : 0,
+      high: Number.isFinite(high) && high >= 0 ? Math.min(100, Math.floor(high)) : 0
+    };
     saveJsonStorage(PITY_STORAGE_KEY, map);
   }
 
@@ -95,37 +126,47 @@ export function createGachaModule({
     saveJsonStorage(PENDING_STORAGE_KEY, map);
   }
 
-  // 核心概率计算（前30抽 2%/10%/88%；第31抽起顶级每抽+5%；第50抽100%必出顶级；出顶级清零）
+    // 核心概率计算（顶级与高级双轨隐藏保底）
   function rollGachaSlots(pullCount) {
-    let pity = getHiddenPityCount();
+    const state = getHiddenPityCount();
+    let topPity = state.top;
+    let highPity = state.high;
     const slots = [];
+
     for (let i = 0; i < pullCount; i++) {
-      const currentDraw = pity + 1;
+      const currentTopDraw = topPity + 1;
       let topRate;
-      if (currentDraw >= 50) {
+      if (currentTopDraw >= GACHA_RATES.topHardPity) {
         topRate = 100;
-      } else if (currentDraw <= 30) {
-        topRate = 2;
+      } else if (currentTopDraw <= GACHA_RATES.topSoftStart) {
+        topRate = GACHA_RATES.topBase;
       } else {
-        topRate = Math.min(100, 2 + (currentDraw - 30) * 5);
+        topRate = Math.min(100, GACHA_RATES.topBase + (currentTopDraw - GACHA_RATES.topSoftStart) * GACHA_RATES.topSoftStep);
       }
-      const highRate = Math.min(10, Math.max(0, 100 - topRate));
+
+      const rawHighRate = Math.min(GACHA_RATES.highMax, GACHA_RATES.highBase + highPity * GACHA_RATES.highStep);
+      const highRate = Math.min(rawHighRate, Math.max(0, 100 - topRate));
+
       const roll = Math.random() * 100;
       let rarity = '普通';
       if (roll < topRate) {
         rarity = '顶级';
-        pity = 0;
+        topPity = 0;
+        highPity += 1;
       } else if (roll < topRate + highRate) {
         rarity = '高级';
-        pity = currentDraw;
+        topPity = currentTopDraw;
+        highPity = 0;
       } else {
         rarity = '普通';
-        pity = currentDraw;
+        topPity = currentTopDraw;
+        highPity += 1;
       }
       slots.push({ index: i + 1, rarity });
     }
-    return { slots, nextPity: pity };
+    return { slots, nextPity: { top: topPity, high: highPity } };
   }
+
 
   function getRarityMeta(rarity) {
     if (rarity === '顶级') return { cls: 'rarity-top', badge: '★ 顶级' };

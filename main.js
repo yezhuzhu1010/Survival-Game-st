@@ -18,6 +18,7 @@ import { createInventoryUtils } from './inventory-utils.js';
 import { createCoreEngine } from './core.js';
 import { createInventoryUIModule } from './inventory-ui.js';
 import { createWorkbenchModule } from './workbench.js';
+import { createCookingModule } from './cooking.js';
 import { createGachaModule } from './gacha.js';
 import { createPlotUIModule } from './plot-ui.js';
 import { createSettingsModule } from './settings.js';
@@ -49,6 +50,7 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
     { key: 'Tools', label: '车载', icon: '🚗' },
     { key: 'Equipment', label: '武器防具', icon: '⚔️' },
     { key: 'Blueprints', label: '图纸', icon: '📐' },
+    { key: 'Recipes', label: '食谱', icon: '🍳' },
     { key: 'SpecialItems', label: '特殊物品', icon: '✨' }
   ];
 
@@ -212,13 +214,22 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
     closeXdModal, onInventoryRendered: () => renderWorkbenchView()
   });
   renderInventoryView = invUI.renderInventoryView;
-
+  
+  const cookingUI = createCookingModule({
+ $container, $parent, $modalOverlay, escapeHtml, notify, INVENTORY_CATEGORIES,
+ roundQty: invUtils.roundQty, formatQty: invUtils.formatQty,
+ getCurrentInventoryState: core.getCurrentInventoryState,
+ getActiveModalState: () => activeModalState, setActiveModalState: (val) => { activeModalState = val; },
+ closeXdModal
+});
   const wbUI = createWorkbenchModule({
     $container, $parent, $modalOverlay, escapeHtml, notify, WORKBENCH_LEVELS, INVENTORY_CATEGORIES,
     roundQty: invUtils.roundQty, formatQty: invUtils.formatQty, cloneInventoryState: invUtils.cloneInventoryState,
     getCurrentInventoryState: core.getCurrentInventoryState, evaluateBlueprintStatus: invUI.evaluateBlueprintStatus,
     detectCurrentVehicleLevel: core.detectCurrentVehicleLevel, openBlueprintCraftModal: invUI.openBlueprintCraftModal,
-    openWorkbenchRecipeModal: invUI.openWorkbenchRecipeModal, loadInventoryFromWorldbook: core.loadInventoryFromWorldbook,
+    openWorkbenchRecipeModal: invUI.openWorkbenchRecipeModal, 
+    renderCookingPane: cookingUI.renderCookingPane,
+    loadInventoryFromWorldbook: core.loadInventoryFromWorldbook,
     saveInventoryToWorldbook: core.saveInventoryToWorldbook, pruneAndSyncPlacedVehicleItems: core.pruneAndSyncPlacedVehicleItems,
     buildDisassembleMessages: core.buildDisassembleMessages, callAIMessages, parseDisassembleResult: core.parseDisassembleResult,
     stApiConfig, getActiveModalState: () => activeModalState, setActiveModalState: (val) => { activeModalState = val; }, closeXdModal

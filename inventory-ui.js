@@ -30,6 +30,10 @@ export function createInventoryUIModule({
   // ============================================================================
   // 【图纸材料匹配与自动图标辅助】
   // ============================================================================
+  function stripIngredientAttr(name) {
+    return String(name ?? '').replace(/\s*[（(](?:肉类|蔬菜|主食|调料|液体)[)）]\s*$/, '').trim();
+  }
+
   function getMaterialIcon(name) {
     const s = String(name ?? '');
     if (/(玻璃|镜|晶|玉|水晶|宝石)/.test(s)) return '🪟';
@@ -51,7 +55,7 @@ export function createInventoryUIModule({
     const inv = getCurrentInventoryState();
     const pool = [];
     INVENTORY_CATEGORIES.forEach(cat => {
-      if (cat.key === 'Blueprints') return;
+      if (cat.key === 'Blueprints' || cat.key === 'Recipes') return;
       const obj = inv[cat.key] || {};
       Object.entries(obj).forEach(([name, item]) => {
         if (!item || item.qty <= 0) return;
@@ -218,18 +222,19 @@ export function createInventoryUIModule({
     let matchedAny = false;
 
     INVENTORY_CATEGORIES.forEach(cat => {
-      if (cat.key === 'Blueprints') return;
+      const isBpOrRec = cat.key === 'Blueprints' || cat.key === 'Recipes';
+      const isFood = cat.key === 'Food';
       const itemsObj = inv[cat.key] || {};
-      let entries = Object.entries(itemsObj);
+      let entries = Object.entries(itemsObj).map(([name, item]) => ({
+        name,
+        displayName: isFood ? stripIngredientAttr(name) : name,
+        item
+      }));
 
       if (kw) {
-        entries = entries.filter(([name, item]) => {
-          if (name.toLowerCase().includes(kw)) return true;
-          if (cat.key === 'Blueprints' && Array.isArray(item.recipe)) {
-            return item.recipe.some(r => r.name.toLowerCase().includes(kw));
-          }
-          return false;
-        });
+        entries = entries.filter(e =>
+          e.displayName.toLowerCase().includes(kw) || e.name.toLowerCase().includes(kw)
+        );
         if (entries.length === 0) return;
       }
 
@@ -238,16 +243,14 @@ export function createInventoryUIModule({
       let itemsHtml = '';
 
       if (totalTypes > 0) {
-        itemsHtml = entries.map(([name, item]) => {
-          const isBp = cat.key === 'Blueprints';
+        itemsHtml = entries.map(({ name, displayName, item }) => {
           const isTool = cat.key === 'Tools';
           const itemUid = `${cat.key}::${name}`;
           const isSelectedMerge = inventoryMode === 'merge' && mergeKeySet.has(itemUid);
-          const isDimmedMerge = inventoryMode === 'merge' && isBp;
+          const isDimmedMerge = inventoryMode === 'merge' && isBpOrRec;
           const isClickable =
             (inventoryMode === 'use') ||
-            (inventoryMode === 'merge' && !isBp) ||
-            (inventoryMode === 'normal' && isBp);
+            (inventoryMode === 'merge' && !isBpOrRec);
 
           const chipClasses = [
             'xd-inv-item-chip',
@@ -256,23 +259,7 @@ export function createInventoryUIModule({
             isDimmedMerge ? 'dimmed-chip' : ''
           ].filter(Boolean).join(' ');
 
-          if (isBp) {
-            const st = evaluateBlueprintStatus(item.recipe);
-            const badgeTextMap = {
-              ready: '可制作',
-              substitute: '有替代',
-              missing: '缺材料',
-              empty: '无配方'
-            };
-            return `
-              <span class="${chipClasses}" data-cat="${escapeHtml(cat.key)}" data-name="${escapeHtml(name)}" title="${inventoryMode === 'use' ? '点击填入输入框' : '点击查看所需材料并制作'}">
-                <span>${escapeHtml(name)}</span>
-                <span class="xd-bp-badge ${st}">${badgeTextMap[st]}</span>
-              </span>
-            `;
-          }
-
-          const qtyLabel = `×${formatQty(item.qty)}${item.unit || ''}`;
+          const qtyLabel = `×${formatQty(item.qty)}${item.unit || (isBpOrRec ? '个' : '')}`;
           let extraBtnHtml = '';
           if (isTool && inventoryMode === 'normal') {
             const isPlaced = placedVehicleItems.has(name);
@@ -282,7 +269,7 @@ export function createInventoryUIModule({
           return `
             <span class="${chipClasses}" data-cat="${escapeHtml(cat.key)}" data-name="${escapeHtml(name)}">
               ${isSelectedMerge ? '<span>✓</span>' : ''}
-              <span>${escapeHtml(name)}</span>
+              <span>${escapeHtml(displayName)}</span>
               <span class="xd-inv-item-qty">${escapeHtml(qtyLabel)}</span>
               ${extraBtnHtml}
             </span>
@@ -376,13 +363,13 @@ export function createInventoryUIModule({
     if (!catKey || !itemName) return;
 
     if (inventoryMode === 'use') {
-      injectItemNameToChatInput(itemName);
+      injectItemNameToChatInput(catKey === 'Food' ? stripIngredientAttr(itemName) : itemName);
       return;
     }
 
     if (inventoryMode === 'merge') {
-      if (catKey === 'Blueprints') {
-        notify('info', '图纸不支持与其他物品合并', '末日 · 物资整理');
+      if (catKey === 'Blueprints' || catKey === 'Recipes') {
+        notify('info', '图纸与食谱不支持与其他物品合并', '末日 · 物资整理');
         return;
       }
       const idx = mergeSelectedItems.findIndex(x => x.catKey === catKey && x.name === itemName);
@@ -390,10 +377,6 @@ export function createInventoryUIModule({
       else mergeSelectedItems.push({ catKey, name: itemName });
       renderInventoryView();
       return;
-    }
-
-    if (inventoryMode === 'normal' && catKey === 'Blueprints') {
-      openBlueprintCraftModal(itemName);
     }
   });
 
@@ -416,7 +399,7 @@ export function createInventoryUIModule({
     if (picked.length === 0) return;
 
     const first = picked[0];
-    const nonBpCats = INVENTORY_CATEGORIES.filter(c => c.key !== 'Blueprints');
+    const nonBpCats = INVENTORY_CATEGORIES.filter(c => c.key !== 'Blueprints' && c.key !== 'Recipes');
     const summaryText = picked.map(p => `${p.name}×${formatQty(p.qty)}${p.unit}`).join(' + ');
 
     setActiveModalState({ type: 'merge', picked, totalQty, targetCat: first.catKey });

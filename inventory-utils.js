@@ -10,6 +10,15 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     return String(r);
   }
 
+  function isRecipeCategory(catKey) {
+    return catKey === 'Blueprints' || catKey === 'Recipes';
+  }
+
+  // 去掉食材末尾的 (肉类)/(蔬菜)/(主食)/(调料)/(液体) 标签，用于展示或同名匹配
+  function stripIngredientAttr(name) {
+    return String(name ?? '').replace(/\s*[（(](?:肉类|蔬菜|主食|调料|液体)[)）]\s*$/, '').trim();
+  }
+
   function normalizeRecipeArray(recipe) {
     if (!Array.isArray(recipe)) return [];
     return recipe
@@ -21,16 +30,16 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
       .filter(r => r.name && r.qty > 0);
   }
 
-  function normalizeInventoryItemObj(raw, isBlueprint = false) {
+  function normalizeInventoryItemObj(raw, isBp = false) {
     if (typeof raw === 'number') {
       const qty = roundQty(raw);
-      return qty > 0 ? { qty, unit: '', ...(isBlueprint ? { recipe: [] } : {}) } : null;
+      return qty > 0 ? { qty, unit: '', ...(isBp ? { recipe: [] } : {}) } : null;
     }
     if (raw && typeof raw === 'object') {
       const qty = roundQty(raw.qty);
       if (qty <= 0) return null;
       const obj = { qty, unit: String(raw.unit ?? '').trim() };
-      if (isBlueprint) obj.recipe = normalizeRecipeArray(raw.recipe);
+      if (isBp) obj.recipe = normalizeRecipeArray(raw.recipe);
       return obj;
     }
     return null;
@@ -48,7 +57,7 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
 
     const mergeCat = (srcObj, targetKey) => {
       if (!srcObj || typeof srcObj !== 'object') return;
-      const isBp = targetKey === 'Blueprints';
+      const isBp = isRecipeCategory(targetKey);
       Object.keys(srcObj).forEach(itemName => {
         const norm = normalizeInventoryItemObj(srcObj[itemName], isBp);
         if (!norm) return;
@@ -64,8 +73,9 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     };
 
     INVENTORY_CATEGORIES.forEach(c => mergeCat(state?.[c.key], c.key));
-    // 兼容旧版快照：Water 归入 Food，Keys 归入 SpecialItems
+    // Water 与 Ingredients 统一归入 Food，Keys 归入 SpecialItems
     mergeCat(state?.Water, 'Food');
+    mergeCat(state?.Ingredients, 'Food');
     mergeCat(state?.Keys, 'SpecialItems');
     return out;
   }
@@ -107,7 +117,7 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     return tokens;
   }
 
-  // 解析图纸括号内的配方，如 "玻璃×5个,精密零件×2个"
+  // 解析图纸/食谱括号内的配方，如 "玻璃×5个,精密零件×2个" 或 "荧光菌王×1个,[液体]×0.5L"
   function parseBlueprintRecipeString(recipeStr) {
     const recipe = [];
     const tokens = splitInventoryTokens(recipeStr);
@@ -132,7 +142,7 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     return recipe;
   }
 
-  // 拆解图纸名称与配方，如 "净水器图纸(玻璃×5个,精密零件×2个)" -> { name: '净水器图纸', recipe: [...] }
+  // 拆解图纸/食谱名称与配方
   function extractBlueprintInfo(rawName) {
     const str = String(rawName ?? '').trim();
     const m = str.match(/^(.+?)\s*[（(]([^()（）]+)[)）]\s*$/);
@@ -157,10 +167,11 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     ];
     INVENTORY_CATEGORIES.forEach(cat => {
       const entries = Object.entries(safe[cat.key] || {});
+      const isBp = isRecipeCategory(cat.key);
       const valStr = entries.length > 0
         ? entries.map(([name, item]) => {
             const unitStr = item.unit || '';
-            if (cat.key === 'Blueprints' && item.recipe && item.recipe.length > 0) {
+            if (isBp && item.recipe && item.recipe.length > 0) {
               return `${name}(${formatBlueprintRecipe(item.recipe)})×${formatQty(item.qty)}${unitStr}`;
             }
             return `${name}×${formatQty(item.qty)}${unitStr}`;
@@ -178,20 +189,21 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     const str = String(text ?? '');
     if (!str.trim()) return state;
 
-    const coinsMatch = str.match(/\[Coins\|([^\]]*)\]/i);
+    const coinsMatch = str.match(/\[Coins\|([^\r\n]*)\]/i);
     if (coinsMatch) {
       const numMatch = coinsMatch[1].match(/-?\d+(?:\.\d+)?/);
       if (numMatch) state.Coins = Math.max(0, roundQty(parseFloat(numMatch[0])));
     }
 
     const parseTagIntoCategory = (tagKey, targetCatKey) => {
-      const reg = new RegExp(`\\[${tagKey}\\|([^\\]]*)\\]`, 'i');
+      // 使用 [^\r\n]* 贪婪匹配到行尾最后一个 ]，防止食谱内的 [液体] 等中括号提前截断
+      const reg = new RegExp(`\\[${tagKey}\\|([^\\r\\n]*)\\]`, 'i');
       const m = str.match(reg);
       if (!m) return;
       const rawVal = m[1].trim();
       if (isEmptyValueText(rawVal)) return;
 
-      const isBp = targetCatKey === 'Blueprints';
+      const isBp = isRecipeCategory(targetCatKey);
       const tokens = splitInventoryTokens(rawVal);
       tokens.forEach(token => {
         if (isEmptyValueText(token)) return;
@@ -236,6 +248,7 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
 
     INVENTORY_CATEGORIES.forEach(cat => parseTagIntoCategory(cat.key, cat.key));
     parseTagIntoCategory('Water', 'Food');
+    parseTagIntoCategory('Ingredients', 'Food');
     parseTagIntoCategory('Keys', 'SpecialItems');
 
     return state;
@@ -255,7 +268,7 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     };
     INVENTORY_CATEGORIES.forEach(c => { delta.items[c.key] = []; });
 
-    const coinsMatch = block.match(/\[Coins\|([^\]]*)\]/i);
+    const coinsMatch = block.match(/\[Coins\|([^\r\n]*)\]/i);
     if (coinsMatch) {
       const rawCoins = coinsMatch[1].trim();
       if (!isEmptyValueText(rawCoins)) {
@@ -275,13 +288,13 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     }
 
     const parseDeltaTag = (tagKey, targetCatKey) => {
-      const reg = new RegExp(`\\[${tagKey}\\|([^\\]]*)\\]`, 'i');
+      const reg = new RegExp(`\\[${tagKey}\\|([^\\r\\n]*)\\]`, 'i');
       const m = block.match(reg);
       if (!m) return;
       const rawVal = m[1].trim();
       if (isEmptyValueText(rawVal)) return;
 
-      const isBp = targetCatKey === 'Blueprints';
+      const isBp = isRecipeCategory(targetCatKey);
       const tokens = splitInventoryTokens(rawVal);
       tokens.forEach(token => {
         if (isEmptyValueText(token)) return;
@@ -334,6 +347,7 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
 
     INVENTORY_CATEGORIES.forEach(cat => parseDeltaTag(cat.key, cat.key));
     parseDeltaTag('Water', 'Food');
+    parseDeltaTag('Ingredients', 'Food');
     parseDeltaTag('Keys', 'SpecialItems');
 
     return delta;
@@ -349,23 +363,43 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
     }
 
     INVENTORY_CATEGORIES.forEach(cat => {
-      const isBp = cat.key === 'Blueprints';
+      const isBp = isRecipeCategory(cat.key);
+      const isFood = cat.key === 'Food';
       const changes = delta.items?.[cat.key] || [];
       changes.forEach(({ name, delta: diff, unit, recipe }) => {
         if (!name || !Number.isFinite(diff) || diff === 0) return;
-        const exist = next[cat.key][name];
+
+        // 食物/食材兼容：如果本次增减漏写了 (属性)，自动匹配库存里同名的带属性条目
+        let targetKey = name;
+        if (isFood && !next[cat.key][targetKey]) {
+          const baseName = stripIngredientAttr(name);
+          const matchedKey = Object.keys(next[cat.key]).find(k => stripIngredientAttr(k) === baseName);
+          if (matchedKey) {
+            const incomingHasAttr = baseName !== name;
+            const existHasAttr = stripIngredientAttr(matchedKey) !== matchedKey;
+            if (incomingHasAttr && !existHasAttr) {
+              next[cat.key][name] = next[cat.key][matchedKey];
+              delete next[cat.key][matchedKey];
+              targetKey = name;
+            } else {
+              targetKey = matchedKey;
+            }
+          }
+        }
+
+        const exist = next[cat.key][targetKey];
         const currentQty = exist ? exist.qty : 0;
         const updatedQty = roundQty(currentQty + diff);
         if (updatedQty > 0) {
           const resolvedUnit = (exist?.unit) || unit || '';
           if (isBp) {
             const resolvedRecipe = (recipe && recipe.length > 0) ? recipe : (exist?.recipe || []);
-            next[cat.key][name] = { qty: updatedQty, unit: resolvedUnit, recipe: resolvedRecipe };
+            next[cat.key][targetKey] = { qty: updatedQty, unit: resolvedUnit, recipe: resolvedRecipe };
           } else {
-            next[cat.key][name] = { qty: updatedQty, unit: resolvedUnit };
+            next[cat.key][targetKey] = { qty: updatedQty, unit: resolvedUnit };
           }
         } else {
-          delete next[cat.key][name];
+          delete next[cat.key][targetKey];
         }
       });
     });
@@ -376,6 +410,8 @@ export function createInventoryUtils({ INVENTORY_CATEGORIES }) {
   return {
     roundQty,
     formatQty,
+    isRecipeCategory,
+    stripIngredientAttr,
     normalizeRecipeArray,
     normalizeInventoryItemObj,
     createEmptyInventoryState,

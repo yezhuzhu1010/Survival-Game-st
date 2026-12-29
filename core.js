@@ -1383,8 +1383,8 @@ export function createCoreEngine({
     const scopeText = outerMatch ? outerMatch[1] : str;
     const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
     const results = [], usedSourceIdxSet = new Set();
-    const yieldCatPairs = [
-      ['Food', 'Food'], ['Water', 'Food'], ['Medicine', 'Medicine'],
+     const yieldCatPairs = [
+   ['Food', 'Food'], ['Water', 'Food'], ['Ingredients', 'Food'], ['Medicine', 'Medicine'],
       ['Materials', 'Materials'], ['Tools', 'Tools'], ['Equipment', 'Equipment'],
       ['SpecialItems', 'SpecialItems'], ['Keys', 'SpecialItems']
     ];
@@ -1545,7 +1545,8 @@ export function createCoreEngine({
     if (s.includes('材') || s.includes('料') || low.includes('mat')) return 'Materials';
     if (s.includes('车载') || s.includes('工具') || low.includes('tool')) return 'Tools';
     if (s.includes('武器') || s.includes('防具') || s.includes('装备') || low.includes('equip')) return 'Equipment';
-    if (s.includes('图纸') || s.includes('菜谱') || s.includes('食谱') || low.includes('blue') || /图纸|菜谱|食谱/.test(itemName)) return 'Blueprints';
+     if (s.includes('菜谱') || s.includes('食谱') || low === 'recipes' || /菜谱|食谱/.test(itemName)) return 'Recipes';
+ if (s.includes('图纸') || low.includes('blue') || /图纸/.test(itemName)) return 'Blueprints';
     return 'SpecialItems';
   }
 

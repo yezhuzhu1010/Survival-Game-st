@@ -267,12 +267,14 @@ export function getWidgetHtml({
 
               <div class="xd-seg-tabs" id="xd-wb-subtabs">
                 <button type="button" class="xd-seg-tab-btn active" data-subtab="craft">🛠️ 制作台</button>
+                <button type="button" class="xd-seg-tab-btn" data-subtab="cooking">🍳 料理台</button>
                 <button type="button" class="xd-seg-tab-btn" data-subtab="disassemble">♻️ 分解台</button>
               </div>
 
               <!-- 子视图A：制作台 -->
               <div id="xd-wb-craft-pane" class="xd-inv-grid"></div>
-
+              <!-- 子视图A2：料理台 -->
+           <div id="xd-wb-cooking-pane" class="xd-inv-grid" style="display:none;"></div>
               <!-- 子视图B：分解台 -->
               <div id="xd-wb-disassemble-pane" style="display:none; flex:1; flex-direction:column; min-height:0; overflow:hidden;">
                 <div class="xd-inv-grid" id="xd-wb-disassemble-grid"></div>
