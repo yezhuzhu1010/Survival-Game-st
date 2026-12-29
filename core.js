@@ -19,6 +19,8 @@ export function createCoreEngine({
   BLOCK_KEYWORD,
   DISASSEMBLE_ACTIVATION_KEYWORD,
   DISASSEMBLE_BLOCK_KEYWORD,
+  GACHA_ACTIVATION_KEYWORD,
+  GACHA_BLOCK_KEYWORD,
   NATIVE_MARKER_META,
   DEFAULT_USER_REQUEST_TEXT,
   createNativeMarkerItem,
@@ -33,6 +35,8 @@ export function createCoreEngine({
     cloneInventoryState,
     isEmptyValueText,
     splitInventoryTokens,
+    parseBlueprintRecipeString,
+    extractBlueprintInfo,
     formatInventoryToWorldbookText,
     parseWorldbookInventoryText,
     parseInventoryDeltaFromStatus,
@@ -48,8 +52,13 @@ export function createCoreEngine({
     disActTotal: 0,
     disActEnabled: 0,
     disBlkTotal: 0,
-    disBlkEnabled: 0
+    disBlkEnabled: 0,
+    gachaActTotal: 0,
+    gachaActEnabled: 0,
+    gachaBlkTotal: 0,
+    gachaBlkEnabled: 0
   };
+
 
   let lastStoryActivatedEntries = [];
   let currentInventoryState = createEmptyInventoryState();
@@ -238,8 +247,10 @@ export function createCoreEngine({
       uidKey, contentKey, name, content,
       placement: posMeta.placement, depth: posMeta.depth, role: posMeta.role, order: posMeta.order,
       statusBlocked: entryHasKeyword(entry, BLOCK_KEYWORD),
-      disassembleBlocked: entryHasKeyword(entry, DISASSEMBLE_BLOCK_KEYWORD)
+      disassembleBlocked: entryHasKeyword(entry, DISASSEMBLE_BLOCK_KEYWORD),
+      gachaBlocked: entryHasKeyword(entry, GACHA_BLOCK_KEYWORD)
     };
+
   }
 
   async function fetchEntriesFromBook(bookName) {
@@ -279,8 +290,11 @@ export function createCoreEngine({
       activationTotal: 0, activationEnabled: 0,
       blockTotal: 0, blockEnabled: 0,
       disActTotal: 0, disActEnabled: 0,
-      disBlkTotal: 0, disBlkEnabled: 0
+      disBlkTotal: 0, disBlkEnabled: 0,
+      gachaActTotal: 0, gachaActEnabled: 0,
+      gachaBlkTotal: 0, gachaBlkEnabled: 0
     };
+
 
     for (const bookName of bookNames) {
       const entries = await fetchEntriesFromBook(bookName);
@@ -291,6 +305,8 @@ export function createCoreEngine({
         if (entryHasKeyword(entry, BLOCK_KEYWORD)) { stats.blockTotal++; if (enabled) stats.blockEnabled++; }
         if (entryHasKeyword(entry, DISASSEMBLE_ACTIVATION_KEYWORD)) { stats.disActTotal++; if (enabled) stats.disActEnabled++; }
         if (entryHasKeyword(entry, DISASSEMBLE_BLOCK_KEYWORD)) { stats.disBlkTotal++; if (enabled) stats.disBlkEnabled++; }
+        if (entryHasKeyword(entry, GACHA_ACTIVATION_KEYWORD)) { stats.gachaActTotal++; if (enabled) stats.gachaActEnabled++; }
+        if (entryHasKeyword(entry, GACHA_BLOCK_KEYWORD)) { stats.gachaBlkTotal++; if (enabled) stats.gachaBlkEnabled++; }
       }
     }
     Object.assign(wbStats, stats);
@@ -600,8 +616,9 @@ export function createCoreEngine({
     'charPersonality', 'scenario', 'worldInfoAfter', 'dialogueExamples'
   ];
 
-  function cloneDefaultStatusPrompts() { return JSON.parse(JSON.stringify(DEFAULT_PROMPTS_PRESETS.status_plan)); }
+    function cloneDefaultStatusPrompts() { return JSON.parse(JSON.stringify(DEFAULT_PROMPTS_PRESETS.status_plan)); }
   function cloneDefaultDisassemblePrompts() { return JSON.parse(JSON.stringify(DEFAULT_PROMPTS_PRESETS.disassemble)); }
+  function cloneDefaultGachaPrompts() { return JSON.parse(JSON.stringify(DEFAULT_PROMPTS_PRESETS.gacha)); }
 
   // 除剧情规划外的所有独立模块预设注册表（以后加新功能模块，在这里追加一项即可）
   const MODULE_PRESETS_META = [
@@ -611,6 +628,13 @@ export function createCoreEngine({
       desc: '在工作台点击「分解」时调用，按载具等级与世界书设定评估物品拆解产物',
       macros: ['{{user}}', '{{char}}', '{{lastMessage}}', '{{recentChat}}', '{{vehicleLevel}}', '{{disassembleList}}'],
       getDefaultPrompts: cloneDefaultDisassemblePrompts
+    },
+    {
+      key: 'gacha',
+      title: '🎁 末日扭蛋机',
+      desc: '在扭蛋机点击单抽/十连时调用，按系统摇定的品级槽位生成道具、图纸、菜谱或神奇的蛋',
+      macros: ['{{user}}', '{{char}}', '{{lastMessage}}', '{{recentChat}}', '{{vehicleLevel}}', '{{gachaSlots}}'],
+      getDefaultPrompts: cloneDefaultGachaPrompts
     }
   ];
 
@@ -622,9 +646,11 @@ export function createCoreEngine({
       { id: 'preset_default_xiandao', name: '末日状态栏（默认原生）', prompts: cloneDefaultStatusPrompts() }
     ],
     modulePresets: {
-      disassemble: cloneDefaultDisassemblePrompts()
+      disassemble: cloneDefaultDisassemblePrompts(),
+      gacha: cloneDefaultGachaPrompts()
     }
   };
+
 
 
   function normalizePromptItem(item, idx = 0) {
@@ -827,7 +853,14 @@ export function createCoreEngine({
     };
   }
 
-
+  function getGachaPreset() {
+    return {
+      id: 'module_gacha',
+      name: '末日扭蛋机',
+      prompts: getModulePrompts('gacha')
+    };
+  }
+  
   function parseImportedPresetJson(parsed, fallbackName = '导入预设') {
     const presetName = String(parsed?.name || parsed?.presetName || fallbackName).trim() || fallbackName;
     const looksLikeSTPreset = parsed && !Array.isArray(parsed) && Array.isArray(parsed.prompts) &&
@@ -1413,6 +1446,190 @@ export function createCoreEngine({
     return results;
   }
 
+  async function buildGachaMessages(slots) {
+    await ensureNativeRegexEngine();
+    const stContext = getSTContext();
+    const chat = Array.isArray(stContext?.chat) ? stContext.chat : [];
+    const targetIdx = chat.length > 0 ? chat.length - 1 : -1;
+    const preset = getGachaPreset();
+    const userName = stContext?.name1 || '主角';
+    const charName = stContext?.name2 || (targetIdx >= 0 ? chat[targetIdx]?.name : '') || '角色';
+    const latestAiIdx = findLatestAiMessageIndex(chat);
+    const vehicleLv = detectCurrentVehicleLevel();
+
+    const gachaSlotsText = (slots || []).map((s, i) => {
+      const hint = s.rarity === '顶级'
+        ? '（核心大奖：强力武器防具 / 重要载具或科技图纸 / 珍稀秘制大餐菜谱 / 神奇的蛋 四选一）'
+        : (s.rarity === '高级'
+          ? '（稀缺药品 / 高阶材料 / 实用车载工具 / 生活图纸 / 进阶特色菜谱）'
+          : '（日常食水 / 基础建材耗材 / 简易末日菜谱）');
+      return `${i + 1}. [${s.rarity}] ${hint}`;
+    }).join('\n');
+
+    const seenUidKeys = new Set(), seenContentKeys = new Set(), mergedWbEntries = [];
+    const pushUniqueWb = (entry) => {
+      if (!entry?.content) return;
+      if (entry.uidKey && seenUidKeys.has(entry.uidKey)) return;
+      if (seenContentKeys.has(entry.contentKey)) return;
+      if (entry.uidKey) seenUidKeys.add(entry.uidKey);
+      seenContentKeys.add(entry.contentKey);
+      mergedWbEntries.push(entry);
+    };
+
+    (Array.isArray(lastStoryActivatedEntries) ? lastStoryActivatedEntries : []).filter(e => !e.gachaBlocked).forEach(pushUniqueWb);
+    mergedWbEntries.push(...await readKeywordWorldbookEntries(seenUidKeys, seenContentKeys, GACHA_ACTIVATION_KEYWORD, GACHA_BLOCK_KEYWORD));
+
+    const wbBeforeList = [], wbAfterList = [], wbDepthList = [];
+    mergedWbEntries.forEach((entry, seqIdx) => {
+      const withSeq = { ...entry, _seq: seqIdx };
+      if (entry.placement === 'before') wbBeforeList.push(withSeq);
+      else if (entry.placement === 'at_depth') wbDepthList.push(withSeq);
+      else wbAfterList.push(withSeq);
+    });
+    const sortAsc = (a, b) => ((a.order ?? 100) - (b.order ?? 100)) || (a._seq - b._seq);
+    wbBeforeList.sort(sortAsc); wbAfterList.sort(sortAsc);
+
+    const visibleChatMessages = targetIdx >= 0 ? collectVisibleChatMessages(chat, targetIdx, stContext, userName, charName) : [];
+    const macroMap = {
+      user: userName, char: charName,
+      lastMessage: latestAiIdx >= 0 ? stripInjectedStatusBlock(chat[latestAiIdx]?.mes || '') : '',
+      recentChat: visibleChatMessages.map(m => `【${m.name}】\n${m.content}`).join('\n\n---\n\n'),
+      vehicleLevel: `Lv.${vehicleLv}`, gachaSlots: gachaSlotsText
+    };
+
+    const wbBeforeText = wbBeforeList.map(e => applyMacros(e.content, macroMap).trim()).filter(Boolean).join('\n\n');
+    const wbAfterText = wbAfterList.map(e => applyMacros(e.content, macroMap).trim()).filter(Boolean).join('\n\n');
+    const cardFields = getNativeCardFields(stContext);
+    const enabledItems = (preset.prompts || []).filter(item => item && item.enabled !== false);
+
+    const allDepthInjections = [];
+    wbDepthList.forEach(wb => {
+      const content = applyMacros(wb.content, macroMap).trim();
+      if (content) allDepthInjections.push({ name: wb.name, depth: Math.max(0, Math.floor(Number(wb.depth) || 0)), order: Number.isFinite(Number(wb.order)) ? Number(wb.order) : 100, role: normalizeRoleValue(wb.role, 'system'), content });
+    });
+
+    let presetUsedMacro = false;
+    enabledItems.forEach(item => {
+      if (item.isMarker || item.marker) return;
+      if (String(item.content || '').includes('{{gachaSlots}}')) presetUsedMacro = true;
+      if (Number(item.injection_position) !== 1) return;
+      const content = applyMacros(item.content, macroMap).trim();
+      if (content) allDepthInjections.push({ name: item.name, depth: Math.max(0, Math.floor(Number(item.injection_depth) || 0)), order: Number.isFinite(Number(item.injection_order)) ? Number(item.injection_order) : 100, role: normalizeRoleValue(item.role, 'system'), content });
+    });
+
+    const assembled = [];
+    for (const item of enabledItems) {
+      if (item.isMarker || item.marker) {
+        const mkType = item.markerType || item.identifier;
+        if (mkType === 'worldInfoBefore' && wbBeforeText) assembled.push({ role: normalizeRoleValue(item.role, 'system'), content: wbBeforeText });
+        else if (mkType === 'worldInfoAfter' && wbAfterText) assembled.push({ role: normalizeRoleValue(item.role, 'system'), content: wbAfterText });
+        else if (mkType === 'chatHistory') applyInChatDepthInjections(visibleChatMessages, allDepthInjections).forEach(m => assembled.push(m));
+        else if (cardFields[mkType]) {
+          const text = applyMacros(cardFields[mkType], macroMap).trim();
+          if (text && text !== '<START>') assembled.push({ role: normalizeRoleValue(item.role, 'system'), content: text });
+        }
+        continue;
+      }
+      if (Number(item.injection_position) === 1) continue;
+      const text = applyMacros(item.content, macroMap).trim();
+      if (text) assembled.push({ role: normalizeRoleValue(item.role, 'system'), content: text });
+    }
+    if (!presetUsedMacro) {
+      assembled.push({ role: 'user', content: `当前载具等级：Lv.${vehicleLv}。\n请按以下品级槽位生成末日扭蛋物品，并严格按 <gacha_result> 格式输出：\n${gachaSlotsText}` });
+    }
+    return assembled;
+  }
+
+  function resolveGachaCategoryKey(rawCat, itemName = '') {
+    const s = String(rawCat ?? '').trim();
+    const low = s.toLowerCase();
+    const direct = INVENTORY_CATEGORIES.find(c => c.key.toLowerCase() === low || c.label === s);
+    if (direct) return direct.key;
+    if (low === 'coins' || s.includes('求生币')) return 'Coins';
+    if (low === 'water' || s.includes('食') || s.includes('水') || s.includes('粮')) return 'Food';
+    if (s.includes('药') || s.includes('医') || low.includes('med')) return 'Medicine';
+    if (s.includes('材') || s.includes('料') || low.includes('mat')) return 'Materials';
+    if (s.includes('车载') || s.includes('工具') || low.includes('tool')) return 'Tools';
+    if (s.includes('武器') || s.includes('防具') || s.includes('装备') || low.includes('equip')) return 'Equipment';
+    if (s.includes('图纸') || s.includes('菜谱') || s.includes('食谱') || low.includes('blue') || /图纸|菜谱|食谱/.test(itemName)) return 'Blueprints';
+    return 'SpecialItems';
+  }
+
+  function parseGachaResult(rawText, slots = []) {
+    const str = String(rawText ?? '');
+    const outerMatch = str.match(/<gacha_result>([\s\S]*?)<\/gacha_result>/i);
+    const scopeText = outerMatch ? outerMatch[1] : str;
+    const cardRegex = /<card>([\s\S]*?)<\/card>/gi;
+    const results = [];
+    const usedSlotIdx = new Set();
+
+    let match;
+    while ((match = cardRegex.exec(scopeText)) !== null) {
+      const block = match[1];
+      const idMatch = block.match(/\[Id\|([^\]]*)\]/i);
+      const catMatch = block.match(/\[Category\|([^\]]*)\]/i);
+      const nameMatch = block.match(/\[Name\|([^\]]*)\]/i);
+      const qtyMatch = block.match(/\[Qty\|([^\]]*)\]/i);
+      const unitMatch = block.match(/\[Unit\|([^\]]*)\]/i);
+      const recipeMatch = block.match(/\[Recipe\|([^\]]*)\]/i);
+      const descMatch = block.match(/\[Desc\|([^\]]*)\]/i);
+
+      const rawName = nameMatch ? nameMatch[1].trim() : '';
+      if (!rawName || isEmptyValueText(rawName)) continue;
+
+      let slotIdx = -1;
+      if (idMatch) {
+        const numM = idMatch[1].match(/\d+/);
+        if (numM) {
+          const cand = parseInt(numM[0], 10) - 1;
+          if (cand >= 0 && cand < slots.length && !usedSlotIdx.has(cand)) slotIdx = cand;
+        }
+      }
+      if (slotIdx < 0) {
+        slotIdx = slots.findIndex((_, i) => !usedSlotIdx.has(i));
+      }
+      if (slotIdx >= 0) usedSlotIdx.add(slotIdx);
+
+      // 严格以 JS 摇定的品级为准，防止 AI 擅自篡改品级
+      const authRarity = slotIdx >= 0 ? slots[slotIdx].rarity : '普通';
+      const catKey = resolveGachaCategoryKey(catMatch ? catMatch[1] : '', rawName);
+
+      let qty = 1;
+      if (qtyMatch) {
+        const qm = qtyMatch[1].match(/\d+(?:\.\d+)?/);
+        if (qm) {
+          const parsedQty = roundQty(parseFloat(qm[0]));
+          if (parsedQty > 0) qty = parsedQty;
+        }
+      }
+      const unit = unitMatch && !isEmptyValueText(unitMatch[1]) ? unitMatch[1].trim() : (catKey === 'Blueprints' ? '张' : '');
+
+      let finalName = rawName;
+      let recipe = [];
+      if (catKey === 'Blueprints') {
+        if (recipeMatch && !isEmptyValueText(recipeMatch[1])) {
+          recipe = parseBlueprintRecipeString(recipeMatch[1].trim());
+        }
+        const bpInfo = extractBlueprintInfo(rawName);
+        if (bpInfo.name) finalName = bpInfo.name;
+        if (recipe.length === 0 && bpInfo.recipe.length > 0) recipe = bpInfo.recipe;
+      }
+
+      results.push({
+        slotIndex: slotIdx >= 0 ? slotIdx + 1 : results.length + 1,
+        rarity: authRarity,
+        catKey,
+        name: finalName,
+        qty,
+        unit,
+        recipe,
+        desc: descMatch ? descMatch[1].trim() : ''
+      });
+    }
+
+    return results;
+  }
+
   function bindTavernEventListeners() {
     let debounceTimer = null;
     const cleanups = [];
@@ -1497,6 +1714,7 @@ export function createCoreEngine({
     getActivePreset, getModulePrompts, setModulePrompts, resetModulePrompts, parseImportedPresetJson,
     abortCurrentStatusRun, runStatusBarUpdate,
     detectCurrentVehicleLevel, buildDisassembleMessages, parseDisassembleResult,
+    buildGachaMessages, parseGachaResult,
     bindTavernEventListeners
   };
 

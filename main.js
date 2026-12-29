@@ -4,6 +4,8 @@ import {
   BLOCK_KEYWORD,
   DISASSEMBLE_ACTIVATION_KEYWORD,
   DISASSEMBLE_BLOCK_KEYWORD,
+  GACHA_ACTIVATION_KEYWORD,
+  GACHA_BLOCK_KEYWORD,
   NATIVE_MARKER_META,
   DEFAULT_USER_REQUEST_TEXT,
   createNativeMarkerItem,
@@ -16,6 +18,7 @@ import { createInventoryUtils } from './inventory-utils.js';
 import { createCoreEngine } from './core.js';
 import { createInventoryUIModule } from './inventory-ui.js';
 import { createWorkbenchModule } from './workbench.js';
+import { createGachaModule } from './gacha.js';
 import { createPlotUIModule } from './plot-ui.js';
 import { createSettingsModule } from './settings.js';
 import { createModulePresetsUIModule } from './module-presets-ui.js';
@@ -100,6 +103,7 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
 
   let renderInventoryView = () => {};
   let renderWorkbenchView = () => {};
+  let renderGachaView = () => {};
   let updateRunButtonUI = () => {};
   let updateWorldbookStatsUI = () => {};
   let showAbortBubble = () => {};
@@ -109,12 +113,13 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
     parentWin, getSTContext, resolveTHFn, notify, callAIMessages, stApiConfig, panelSizeConfig,
     GLOBAL_STORAGE_KEY, EXT_STORAGE_KEY, PLOT_PRESETS_STORAGE_KEY, INVENTORY_SNAPSHOT_KEY,
     INVENTORY_ENTRY_NAME, VEHICLE_ITEMS_ENTRY_NAME, STATUS_START_TAG, STATUS_END_TAG, INVENTORY_CATEGORIES,
-    ACTIVATION_KEYWORD, BLOCK_KEYWORD, DISASSEMBLE_ACTIVATION_KEYWORD, DISASSEMBLE_BLOCK_KEYWORD,
+        ACTIVATION_KEYWORD, BLOCK_KEYWORD, DISASSEMBLE_ACTIVATION_KEYWORD, DISASSEMBLE_BLOCK_KEYWORD,
+    GACHA_ACTIVATION_KEYWORD, GACHA_BLOCK_KEYWORD,
     NATIVE_MARKER_META, DEFAULT_USER_REQUEST_TEXT, createNativeMarkerItem, DEFAULT_PROMPTS_PRESETS,
     invUtils,
     uiCallbacks: {
       onWorldbookStatsUpdated: () => updateWorldbookStatsUI(),
-      onInventoryUpdated: () => renderInventoryView(),
+      onInventoryUpdated: () => { renderInventoryView(); renderGachaView(); },
       onRunStateChanged: () => updateRunButtonUI(),
       onShowAbortBubble: () => showAbortBubble(),
       onHideAbortBubble: () => hideAbortBubble()
@@ -125,9 +130,11 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
   $parent('head').append(`<style id="${STYLE_ID}">${getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSizeConfig })}</style>`);
   $parent('body').append(getWidgetHtml({
     CONTAINER_ID, escapeHtml, ACTIVATION_KEYWORD, BLOCK_KEYWORD,
-    DISASSEMBLE_ACTIVATION_KEYWORD, DISASSEMBLE_BLOCK_KEYWORD,
+        DISASSEMBLE_ACTIVATION_KEYWORD, DISASSEMBLE_BLOCK_KEYWORD,
+    GACHA_ACTIVATION_KEYWORD, GACHA_BLOCK_KEYWORD,
     INVENTORY_ENTRY_NAME, VEHICLE_ITEMS_ENTRY_NAME, panelSizeConfig
   }));
+
 
   const $container = $parent(`#${CONTAINER_ID}`);
   const $panel = $container.find('#xd-main-panel');
@@ -138,7 +145,7 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
 
   let activeModalState = null;
   function closeXdModal() { activeModalState = null; $modalOverlay.removeClass('open').empty(); }
-  $modalOverlay.on('click', (e) => { if (e.target === $modalOverlay[0]) closeXdModal(); });
+    $modalOverlay.on('click', (e) => { if (e.target === $modalOverlay[0] && activeModalState?.type !== 'gacha_result') closeXdModal(); });
 
   function closeModelDropdown() {
     $container.find('#xd-model-dropdown').removeClass('open');
@@ -183,6 +190,8 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
     $container.find('.xd-stat-blk-text').text(`共 ${s.blockTotal} 条 · 激活状态 ${s.blockEnabled} 条`);
     $container.find('.xd-stat-dis-act-text').text(`共 ${s.disActTotal} 条 · 激活状态 ${s.disActEnabled} 条`);
     $container.find('.xd-stat-dis-blk-text').text(`共 ${s.disBlkTotal} 条 · 激活状态 ${s.disBlkEnabled} 条`);
+    $container.find('.xd-stat-gacha-act-text').text(`共 ${s.gachaActTotal} 条 · 激活状态 ${s.gachaActEnabled} 条`);
+    $container.find('.xd-stat-gacha-blk-text').text(`共 ${s.gachaBlkTotal} 条 · 激活状态 ${s.gachaBlkEnabled} 条`);
   };
 
   function updatePresetCollapseSummary() {
@@ -215,6 +224,17 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
     stApiConfig, getActiveModalState: () => activeModalState, setActiveModalState: (val) => { activeModalState = val; }, closeXdModal
   });
   renderWorkbenchView = wbUI.renderWorkbenchView;
+  const gachaUI = createGachaModule({
+    $container, $parent, parentWin, $modalOverlay, escapeHtml, notify, INVENTORY_CATEGORIES,
+    roundQty: invUtils.roundQty, formatQty: invUtils.formatQty, cloneInventoryState: invUtils.cloneInventoryState,
+    extractBlueprintInfo: invUtils.extractBlueprintInfo, formatBlueprintRecipe: invUtils.formatBlueprintRecipe,
+    getCurrentInventoryState: core.getCurrentInventoryState, getCurrentInventoryBookName: core.getCurrentInventoryBookName,
+    loadInventoryFromWorldbook: core.loadInventoryFromWorldbook, saveInventoryToWorldbook: core.saveInventoryToWorldbook,
+    buildGachaMessages: core.buildGachaMessages, callAIMessages, parseGachaResult: core.parseGachaResult,
+    stApiConfig, getActiveModalState: () => activeModalState, setActiveModalState: (val) => { activeModalState = val; },
+    closeXdModal, onGachaClaimed: () => { renderInventoryView(); renderWorkbenchView(); }
+  });
+  renderGachaView = gachaUI.renderGachaView;
 
     const { renderPlotMainView } = createPlotUIModule({
     $container, $parent, parentWin, parentDoc, escapeHtml, notify,
@@ -244,12 +264,14 @@ const { resetToSettingsMain } = createModulePresetsUIModule({
   });
   
   // 7. 侧边栏导航切换
-  const viewMap = {
+    const viewMap = {
     plot: $container.find('#xd-view-plot'),
     inventory: $container.find('#xd-view-inventory'),
+    gacha: $container.find('#xd-view-gacha'),
     workbench: $container.find('#xd-view-workbench'),
     settings: $container.find('#xd-view-settings')
   };
+
 
   function switchTab(tabKey) {
     const $targetBtn = $container.find(`.xd-nav-btn[data-tab="${tabKey}"]`);
@@ -263,7 +285,9 @@ const { resetToSettingsMain } = createModulePresetsUIModule({
       $targetBtn.addClass('active');
       if (tabKey === 'plot') { $container.find('#xd-plot-edit-subview').hide(); $container.find('#xd-plot-main-subview').css('display', 'flex'); renderPlotMainView(); core.refreshWorldbookStats(); }
       else if (tabKey === 'inventory') { core.loadInventoryFromWorldbook(); }
+      else if (tabKey === 'gacha') { core.loadInventoryFromWorldbook().then(() => renderGachaView()); }
       else if (tabKey === 'workbench') { core.loadInventoryFromWorldbook().then(() => renderWorkbenchView()); }
+
       else if (tabKey === 'settings') { resetToSettingsMain(); syncSettingsForm(); core.refreshWorldbookStats(); }
 
     }

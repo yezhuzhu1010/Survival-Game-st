@@ -5,6 +5,8 @@ export function getWidgetHtml({
   BLOCK_KEYWORD,
   DISASSEMBLE_ACTIVATION_KEYWORD,
   DISASSEMBLE_BLOCK_KEYWORD,
+  GACHA_ACTIVATION_KEYWORD,
+  GACHA_BLOCK_KEYWORD,
   INVENTORY_ENTRY_NAME,
   VEHICLE_ITEMS_ENTRY_NAME,
   panelSizeConfig
@@ -19,8 +21,11 @@ export function getWidgetHtml({
             <button class="xd-nav-btn" data-tab="plot">
               <span class="xd-nav-icon">📜</span><span>剧情规划</span>
             </button>
-            <button class="xd-nav-btn" data-tab="inventory">
+                        <button class="xd-nav-btn" data-tab="inventory">
               <span class="xd-nav-icon">🎒</span><span>物资储备</span>
+            </button>
+            <button class="xd-nav-btn" data-tab="gacha">
+              <span class="xd-nav-icon">🎁</span><span>扭蛋机</span>
             </button>
             <button class="xd-nav-btn" data-tab="workbench">
               <span class="xd-nav-icon">🔨</span><span>工作台</span>
@@ -209,6 +214,43 @@ export function getWidgetHtml({
             </div>
           </div>
 
+<!-- 视图2.2：扭蛋机（透出脚本最底层默认背景） -->
+          <div class="xd-view-layer hidden" id="xd-view-gacha">
+            <div class="xd-gacha-stage">
+              <div class="xd-gacha-topbar">
+                <div class="xd-gacha-coin-pill">
+                  <span>🪙</span>
+                  <span id="xd-gacha-coins-val">0</span>
+                </div>
+                <div class="xd-gacha-top-actions">
+                  <button type="button" class="xd-gacha-chip-btn" id="xd-gacha-refresh-btn" title="同步最新求生币">🔄</button>
+                  <button type="button" class="xd-gacha-chip-btn" id="xd-gacha-prob-btn">🔍 概率预览</button>
+                </div>
+              </div>
+
+              <button type="button" class="xd-gacha-pending-bar" id="xd-gacha-pending-bar">
+                <span id="xd-gacha-pending-text">🎁 有待确认入库的扭蛋结果，点击继续领取</span>
+              </button>
+
+              <div class="xd-gacha-machine-box">
+                <img id="xd-gacha-machine-img" class="xd-gacha-machine-img" alt="末日扭蛋机" draggable="false" />
+                <div class="xd-gacha-running-bar" id="xd-gacha-running-bar">
+                  <span>扭蛋运转中...</span>
+                  <button type="button" class="xd-gacha-abort-btn" id="xd-gacha-abort-btn">⏹ 中断</button>
+                </div>
+              </div>
+
+              <div class="xd-gacha-btn-row">
+                <button type="button" class="xd-gacha-img-btn" id="xd-gacha-pull-1" title="消耗 50 求生币抽一次">
+                  <img alt="抽一次 ×50" draggable="false" />
+                </button>
+                <button type="button" class="xd-gacha-img-btn" id="xd-gacha-pull-10" title="消耗 490 求生币抽十次">
+                  <img alt="抽十次 ×490" draggable="false" />
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- 视图2.5：工作台（制作台 / 分解台） -->
           <div class="xd-view-layer hidden" id="xd-view-workbench">
             <div class="xd-glass-sheet">
@@ -333,6 +375,27 @@ export function getWidgetHtml({
                         <span class="xd-kw-code">${escapeHtml(DISASSEMBLE_BLOCK_KEYWORD)}</span>
                         <div class="set-hint">
                           调用分解 API 时，只要世界书条目关键词包含此词，即使已开启或正文已激活也<strong>绝不发送</strong>。
+                        </div>
+                      </div>
+                      <div class="xd-kw-readonly-card">
+                        <div class="xd-kw-row-top">
+                          <span class="xd-kw-title">🎁 扭蛋机提示词调用关键词（固定不可修改）</span>
+                          <span class="xd-kw-stat-pill xd-stat-gacha-act-text">共 0 条 · 激活状态 0 条</span>
+                        </div>
+                        <span class="xd-kw-code">${escapeHtml(GACHA_ACTIVATION_KEYWORD)}</span>
+                        <div class="set-hint">
+                          点击扭蛋抽奖时，额外读取所有已开启且含此关键词的世界书条目（平时在世界书设为绿灯即可）。
+                        </div>
+                      </div>
+
+                      <div class="xd-kw-readonly-card block-card">
+                        <div class="xd-kw-row-top">
+                          <span class="xd-kw-title">⛔ 扭蛋机屏蔽关键词（固定不可修改）</span>
+                          <span class="xd-kw-stat-pill xd-stat-gacha-blk-text">共 0 条 · 激活状态 0 条</span>
+                        </div>
+                        <span class="xd-kw-code">${escapeHtml(GACHA_BLOCK_KEYWORD)}</span>
+                        <div class="set-hint">
+                          调用扭蛋机 API 时，只要世界书条目关键词包含此词，即使已开启或正文已激活也<strong>绝不发送</strong>。
                         </div>
                       </div>
                     </div>
@@ -518,91 +581,8 @@ export function getWidgetHtml({
         <button class="xd-abort-bubble-btn" id="xd-abort-bubble-btn" type="button">中断</button>
       </div>
 
-      <div class="xd-trigger-btn" title="点击打开/关闭末日面板（可自由拖拽）"></div>
+            <div class="xd-trigger-btn" title="点击打开/关闭末日面板（可自由拖拽）"></div>
     </div>
-    
-    #${CONTAINER_ID} .xd-mod-entry-btn,
-    #${CONTAINER_ID} .xd-mod-card {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(139, 90, 43, 0.22);
-      background: rgba(255, 250, 242, 0.85);
-      color: #4a3525;
-      text-align: left;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
-    }
-    #${CONTAINER_ID} .xd-mod-entry-btn:hover,
-    #${CONTAINER_ID} .xd-mod-card:hover {
-      background: rgba(255, 246, 232, 0.98);
-      border-color: rgba(181, 93, 61, 0.45);
-    }
-    #${CONTAINER_ID} .xd-mod-entry-left,
-    #${CONTAINER_ID} .xd-mod-card-body {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    #${CONTAINER_ID} .xd-mod-entry-title,
-    #${CONTAINER_ID} .xd-mod-card-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #4a3525;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    #${CONTAINER_ID} .xd-mod-entry-desc,
-    #${CONTAINER_ID} .xd-mod-card-desc {
-      font-size: 11px;
-      color: #7c6756;
-      line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    #${CONTAINER_ID} .xd-mod-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    #${CONTAINER_ID} .xd-mod-card-badge {
-      flex-shrink: 0;
-      font-size: 10.5px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(181, 93, 61, 0.12);
-      color: #9e4b2e;
-    }
-    #${CONTAINER_ID} .xd-mod-arrow {
-      flex-shrink: 0;
-      font-size: 18px;
-      line-height: 1;
-      font-weight: 700;
-      color: #9e7b5e;
-    }
-    #${CONTAINER_ID} .xd-mod-toolbar {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
-      padding: 8px 0 6px;
-      flex-shrink: 0;
-    }
-    #${CONTAINER_ID} .xd-mod-tool-btn {
-      padding: 6px 4px !important;
-      font-size: 11px !important;
-      white-space: nowrap;
-      text-align: center;
-    }
   `;
 }
+
