@@ -2079,6 +2079,198 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       color: #7c5e50;
       line-height: 1.4;
     }
+    /* ================= 人物面板 ================= */
+    #${CONTAINER_ID} .xd-npc-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 2px 2px 8px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-empty {
+      margin: auto 0;
+      padding: 28px 16px;
+      text-align: center;
+      color: #7c6756;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-empty-icon {
+      font-size: 28px;
+      opacity: 0.75;
+    }
+
+    #${CONTAINER_ID} .xd-npc-empty-sub {
+      font-size: 11px;
+      color: #9a8573;
+      line-height: 1.5;
+      max-width: 240px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-card {
+      background: rgba(255, 251, 244, 0.86);
+      border: 1px solid rgba(182, 152, 114, 0.35);
+      border-radius: 12px;
+      padding: 10px 11px;
+      box-shadow: 0 2px 6px rgba(96, 72, 46, 0.07);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #${CONTAINER_ID} .xd-npc-card:hover {
+      border-color: rgba(182, 140, 88, 0.65);
+      box-shadow: 0 3px 10px rgba(96, 72, 46, 0.12);
+    }
+
+    #${CONTAINER_ID} .xd-npc-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px dashed rgba(182, 152, 114, 0.3);
+      padding-bottom: 6px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #4a3525;
+      word-break: break-all;
+    }
+
+    #${CONTAINER_ID} .xd-npc-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    #${CONTAINER_ID} .xd-npc-icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid rgba(182, 152, 114, 0.35);
+      background: rgba(255, 255, 255, 0.78);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      padding: 0;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    #${CONTAINER_ID} .xd-npc-icon-btn:hover {
+      background: #fff3df;
+      transform: translateY(-1px);
+    }
+
+    #${CONTAINER_ID} .xd-npc-icon-btn.del:hover {
+      background: #fdecec;
+      border-color: rgba(201, 74, 74, 0.45);
+    }
+
+    #${CONTAINER_ID} .xd-npc-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-tag {
+      font-size: 11px;
+      line-height: 1.35;
+      padding: 3px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      word-break: break-word;
+    }
+
+    #${CONTAINER_ID} .xd-npc-tag strong {
+      font-weight: 700;
+      opacity: 0.85;
+      flex-shrink: 0;
+    }
+
+    #${CONTAINER_ID} .xd-npc-tag.rel {
+      background: rgba(235, 206, 158, 0.38);
+      color: #6b491f;
+      border: 1px solid rgba(196, 154, 92, 0.35);
+    }
+
+    #${CONTAINER_ID} .xd-npc-tag.will {
+      background: rgba(188, 214, 232, 0.38);
+      color: #2b4e6b;
+      border: 1px solid rgba(116, 160, 196, 0.35);
+    }
+
+    #${CONTAINER_ID} .xd-npc-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #4f4136;
+    }
+
+    #${CONTAINER_ID} .xd-npc-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-field-label {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #7c644f;
+      background: rgba(182, 152, 114, 0.16);
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-top: 2px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-field-val {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    #${CONTAINER_ID} .xd-npc-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      max-height: 62vh;
+      overflow-y: auto;
+    }
+
+    #${CONTAINER_ID} .xd-npc-form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-form-row label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #5c493a;
+    }
+
+    #${CONTAINER_ID} .xd-npc-danger-btn {
+      background: linear-gradient(135deg, #d95b5b, #b83b3b) !important;
+      color: #fff !important;
+    }
   `;
 }
 

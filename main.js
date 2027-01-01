@@ -23,6 +23,7 @@ import { createGachaModule } from './gacha.js';
 import { createPlotUIModule } from './plot-ui.js';
 import { createSettingsModule } from './settings.js';
 import { createModulePresetsUIModule } from './module-presets-ui.js';
+import { createNpcUIModule } from './npc-ui.js';
 
 (function () {
   const parentWin = window.parent;
@@ -40,6 +41,7 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
   const INVENTORY_SNAPSHOT_KEY = 'xiandao_inv_snapshots_v1';
   const INVENTORY_ENTRY_NAME = 'XD物资储备';
   const VEHICLE_ITEMS_ENTRY_NAME = '载具用品';
+  const NPC_ENTRY_NAME = 'NPC面板';
   const STATUS_START_TAG = '<!--XD_STATUS_START-->';
   const STATUS_END_TAG = '<!--XD_STATUS_END-->';
 
@@ -106,6 +108,7 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
   let renderInventoryView = () => {};
   let renderWorkbenchView = () => {};
   let renderGachaView = () => {};
+  let renderNpcView = () => {};
   let updateRunButtonUI = () => {};
   let updateWorldbookStatsUI = () => {};
   let showAbortBubble = () => {};
@@ -114,14 +117,15 @@ import { createModulePresetsUIModule } from './module-presets-ui.js';
   const core = createCoreEngine({
     parentWin, getSTContext, resolveTHFn, notify, callAIMessages, stApiConfig, panelSizeConfig,
     GLOBAL_STORAGE_KEY, EXT_STORAGE_KEY, PLOT_PRESETS_STORAGE_KEY, INVENTORY_SNAPSHOT_KEY,
-    INVENTORY_ENTRY_NAME, VEHICLE_ITEMS_ENTRY_NAME, STATUS_START_TAG, STATUS_END_TAG, INVENTORY_CATEGORIES,
-        ACTIVATION_KEYWORD, BLOCK_KEYWORD, DISASSEMBLE_ACTIVATION_KEYWORD, DISASSEMBLE_BLOCK_KEYWORD,
+    INVENTORY_ENTRY_NAME, VEHICLE_ITEMS_ENTRY_NAME, NPC_ENTRY_NAME, STATUS_START_TAG, STATUS_END_TAG, INVENTORY_CATEGORIES,
+    ACTIVATION_KEYWORD, BLOCK_KEYWORD, DISASSEMBLE_ACTIVATION_KEYWORD, DISASSEMBLE_BLOCK_KEYWORD,
     GACHA_ACTIVATION_KEYWORD, GACHA_BLOCK_KEYWORD,
     NATIVE_MARKER_META, DEFAULT_USER_REQUEST_TEXT, createNativeMarkerItem, DEFAULT_PROMPTS_PRESETS,
     invUtils,
     uiCallbacks: {
       onWorldbookStatsUpdated: () => updateWorldbookStatsUI(),
       onInventoryUpdated: () => { renderInventoryView(); renderGachaView(); },
+      onNpcUpdated: () => { renderNpcView(); },
       onRunStateChanged: () => updateRunButtonUI(),
       onShowAbortBubble: () => showAbortBubble(),
       onHideAbortBubble: () => hideAbortBubble()
@@ -274,12 +278,26 @@ const { resetToSettingsMain } = createModulePresetsUIModule({
     parseImportedPresetJson: core.parseImportedPresetJson
   });
   
+  const npcUI = createNpcUIModule({
+    $container, $parent, $modalOverlay, escapeHtml, notify,
+    NPC_ENTRY_NAME,
+    getCurrentNpcList: core.getCurrentNpcList,
+    getCurrentInventoryBookName: core.getCurrentInventoryBookName,
+    loadNpcFromWorldbook: core.loadNpcFromWorldbook,
+    saveNpcListToWorldbook: core.saveNpcListToWorldbook,
+    getActiveModalState: () => activeModalState,
+    setActiveModalState: (val) => { activeModalState = val; },
+    closeXdModal
+  });
+  renderNpcView = npcUI.renderNpcView;
+  
   // 7. 侧边栏导航切换
     const viewMap = {
     plot: $container.find('#xd-view-plot'),
     inventory: $container.find('#xd-view-inventory'),
     gacha: $container.find('#xd-view-gacha'),
     workbench: $container.find('#xd-view-workbench'),
+    npc: $container.find('#xd-view-npc'),
     settings: $container.find('#xd-view-settings')
   };
 
@@ -298,6 +316,7 @@ const { resetToSettingsMain } = createModulePresetsUIModule({
       else if (tabKey === 'inventory') { core.loadInventoryFromWorldbook(); }
       else if (tabKey === 'gacha') { core.loadInventoryFromWorldbook().then(() => renderGachaView()); }
       else if (tabKey === 'workbench') { core.loadInventoryFromWorldbook().then(() => renderWorkbenchView()); }
+      else if (tabKey === 'npc') { core.loadNpcFromWorldbook(); }
 
       else if (tabKey === 'settings') { resetToSettingsMain(); syncSettingsForm(); core.refreshWorldbookStats(); }
 
@@ -355,7 +374,8 @@ const { resetToSettingsMain } = createModulePresetsUIModule({
     if (hasMoved) return;
     $container.toggleClass('expanded');
     if ($container.hasClass('expanded')) {
-      syncSettingsForm(); renderPlotMainView(); core.refreshWorldbookStats(); core.loadInventoryFromWorldbook();
+     syncSettingsForm(); renderPlotMainView(); core.refreshWorldbookStats(); core.loadInventoryFromWorldbook(); core.loadNpcFromWorldbook();
+
     } else {
       closeModelDropdown(); closeXdModal();
     }
@@ -366,5 +386,7 @@ const { resetToSettingsMain } = createModulePresetsUIModule({
   renderPlotMainView();
   core.refreshWorldbookStats();
   core.loadInventoryFromWorldbook();
+  core.loadNpcFromWorldbook();
   $(window).on('pagehide unload', () => cleanup());
+
 })();

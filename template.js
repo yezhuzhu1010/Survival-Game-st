@@ -30,6 +30,9 @@ export function getWidgetHtml({
             <button class="xd-nav-btn" data-tab="workbench">
               <span class="xd-nav-icon">🔨</span><span>工作台</span>
             </button>
+            <button class="xd-nav-btn" data-tab="npc">
+              <span class="xd-nav-icon">👥</span><span>人物</span>
+            </button>
             <button class="xd-nav-btn" data-tab="settings">
               <span class="xd-nav-icon">⚙️</span><span>设置</span>
             </button>
@@ -285,7 +288,30 @@ export function getWidgetHtml({
               </div>
             </div>
           </div>
-          
+          <!-- 视图2.8：人物 -->
+          <div class="xd-view-layer hidden" id="xd-view-npc">
+            <div class="xd-glass-sheet">
+              <div class="xd-sheet-header">
+                <span class="xd-sheet-title">👥 人物</span>
+                <div class="xd-header-right">
+                  <button class="nb-back-btn" id="xd-npc-refresh-btn" type="button" title="从世界书重新读取人物列表">🔄 刷新</button>
+                  <button class="nb-back-btn" id="xd-npc-add-btn" type="button" title="手动添加一位人物">＋ 添加</button>
+                </div>
+              </div>
+
+              <div class="xd-inv-search-bar">
+                <input type="text" class="xd-inv-search-input" id="xd-npc-search-input" placeholder="🔍 搜索人物姓名、背景、性格或关系..." autocomplete="off" />
+                <button type="button" class="xd-inv-search-clear" id="xd-npc-search-clear" title="清空搜索">×</button>
+              </div>
+
+              <div class="xd-inv-meta-bar">
+                <span id="xd-npc-book-label">同步世界书：未检测</span>
+                <span id="xd-npc-count-badge">共 0 人</span>
+              </div>
+
+              <div class="xd-npc-list" id="xd-npc-list"></div>
+            </div>
+          </div>
                     <!-- 视图3：系统设置 -->
           <div class="xd-view-layer hidden" id="xd-view-settings">
             <div class="xd-glass-sheet">

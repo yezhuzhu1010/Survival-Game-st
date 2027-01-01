@@ -12,6 +12,7 @@ export function createCoreEngine({
   INVENTORY_SNAPSHOT_KEY,
   INVENTORY_ENTRY_NAME,
   VEHICLE_ITEMS_ENTRY_NAME,
+  NPC_ENTRY_NAME,
   STATUS_START_TAG,
   STATUS_END_TAG,
   INVENTORY_CATEGORIES,
@@ -64,6 +65,7 @@ export function createCoreEngine({
   let currentInventoryState = createEmptyInventoryState();
   let currentInventoryBookName = '';
   let placedVehicleItems = new Set();
+  let currentNpcList = [];
 
   function loadGlobalSettings() {
     let parsed = null;
@@ -428,6 +430,220 @@ export function createCoreEngine({
 
   function isInventoryEntry(entry) { return Boolean(entry) && String(entry.name ?? entry.comment ?? '').trim() === INVENTORY_ENTRY_NAME; }
   function isVehicleItemsEntry(entry) { return Boolean(entry) && String(entry.name ?? entry.comment ?? '').trim() === VEHICLE_ITEMS_ENTRY_NAME; }
+  function isNpcEntry(entry) { return Boolean(entry) && String(entry.name ?? entry.comment ?? '').trim() === NPC_ENTRY_NAME; }
+
+  function cloneNpcList(list) {
+    return (Array.isArray(list) ? list : []).map(it => ({
+      name: String(it?.name ?? '').trim(),
+      background: String(it?.background ?? '').trim(),
+      personality: String(it?.personality ?? '').trim(),
+      relation: String(it?.relation ?? '').trim(),
+      willingness: String(it?.willingness ?? '').trim()
+    })).filter(it => it.name);
+  }
+
+  function formatNpcListToWorldbookText(list) {
+    return cloneNpcList(list).map(it => (
+      `<${it.name}>\n` +
+      `背景：${it.background || '未知'}\n` +
+      `性格：${it.personality || '未知'}\n` +
+      `关系倾向：${it.relation || '未知'}\n` +
+      `发展意愿：${it.willingness || '未知'}\n` +
+      `</${it.name}>`
+    )).join('\n\n');
+  }
+
+  function parseWorldbookNpcText(text) {
+    const str = String(text ?? '').trim();
+    if (!str) return [];
+    const results = [];
+    const blockRegex = /<([^<>\r\n/]+)>([\s\S]*?)<\/\1>/g;
+    let m;
+    while ((m = blockRegex.exec(str)) !== null) {
+      const name = String(m[1] || '').trim();
+      if (!name || isEmptyValueText(name)) continue;
+      const body = String(m[2] || '');
+      const getField = (label) => {
+        const fm = body.match(new RegExp(`^\\s*${label}\\s*[:：]?\\s*(.*)$`, 'm'));
+        return fm ? fm[1].trim() : '';
+      };
+      results.push({
+        name,
+        background: getField('背景') || '未知',
+        personality: getField('性格') || '未知',
+        relation: getField('关系倾向') || '未知',
+        willingness: getField('发展意愿') || '未知'
+      });
+    }
+    return results;
+  }
+
+  function parseOtherPlayersFromStatus(rawText) {
+    const str = String(rawText ?? '');
+    const outer = str.match(/<other_players_status>([\s\S]*?)<\/other_players_status>/i);
+    if (!outer) return { found: false, players: [] };
+    const scope = outer[1].trim();
+    if (!scope || isEmptyValueText(scope)) return { found: true, players: [] };
+
+    const players = [];
+    const itemRegex = /<other_player>([\s\S]*?)<\/other_player>/gi;
+    let m;
+    while ((m = itemRegex.exec(scope)) !== null) {
+      const block = m[1];
+      const pick = (tag) => {
+        const tm = block.match(new RegExp(`\\[${tag}\\s*[|｜]\\s*([^\\]]*)\\]`, 'i'));
+        return tm ? tm[1].trim() : '';
+      };
+      const name = pick('Name');
+      if (!name || isEmptyValueText(name)) continue;
+      players.push({
+        name,
+        background: pick('Background'),
+        personality: pick('Personality'),
+        relation: pick('Relation'),
+        willingness: pick('Willingness')
+      });
+    }
+    return { found: true, players };
+  }
+
+  function mergeNpcLists(baseList, incomingPlayers) {
+    const next = cloneNpcList(baseList);
+    let changed = false;
+
+    (Array.isArray(incomingPlayers) ? incomingPlayers : []).forEach(inc => {
+      const name = String(inc?.name ?? '').trim();
+      if (!name || isEmptyValueText(name)) return;
+      const idx = next.findIndex(it => it.name === name);
+
+      if (idx < 0) {
+        next.push({
+          name,
+          background: inc.background || '未知',
+          personality: inc.personality || '未知',
+          relation: inc.relation || '未知',
+          willingness: inc.willingness || '未知'
+        });
+        changed = true;
+      } else {
+        const old = next[idx];
+        const newBg = (inc.background && inc.background.length >= 5) ? inc.background : (old.background || inc.background || '未知');
+        const newPers = (inc.personality && inc.personality.length >= 5) ? inc.personality : (old.personality || inc.personality || '未知');
+        const newRel = inc.relation || old.relation || '未知';
+        const newWill = inc.willingness || old.willingness || '未知';
+
+        if (
+          old.background !== newBg ||
+          old.personality !== newPers ||
+          old.relation !== newRel ||
+          old.willingness !== newWill
+        ) {
+          next[idx] = { name, background: newBg, personality: newPers, relation: newRel, willingness: newWill };
+          changed = true;
+        }
+      }
+    });
+
+    return { nextList: next, changed };
+  }
+
+  async function loadNpcFromWorldbook() {
+    const bookNames = getTargetWorldbookNames(wbSettings.targetWorldBook);
+    let loaded = [];
+    for (const bookName of bookNames) {
+      const entries = await fetchEntriesFromBook(bookName);
+      const npcEntry = entries.find(isNpcEntry);
+      if (npcEntry) {
+        loaded = parseWorldbookNpcText(npcEntry.content || '');
+        break;
+      }
+    }
+    currentNpcList = loaded;
+    uiCallbacks.onNpcUpdated?.();
+    return cloneNpcList(currentNpcList);
+  }
+
+  async function saveNpcListToWorldbook(list, targetBookOverride = '', { skipSnapshot = false, onlyIfExists = false } = {}) {
+    const bookName = targetBookOverride || currentInventoryBookName || getPrimaryWritableWorldbookName();
+    if (!bookName) throw new Error('未找到可写入的目标世界书，请先在酒馆中绑定或创建一个世界书');
+    const cleanList = cloneNpcList(list);
+    const contentText = formatNpcListToWorldbookText(cleanList);
+
+    if (onlyIfExists && cleanList.length === 0) {
+      const existingEntries = await fetchEntriesFromBook(bookName);
+      if (!existingEntries.some(isNpcEntry)) {
+        currentNpcList = [];
+        uiCallbacks.onNpcUpdated?.();
+        return bookName;
+      }
+    }
+
+    await upsertWorldbookEntry(
+      bookName,
+      isNpcEntry,
+      (existingEntries = []) => {
+        const maxUid = existingEntries.reduce((max, e) => Number.isFinite(Number(e?.uid)) ? Math.max(max, Number(e.uid)) : max, -1);
+        return {
+          uid: maxUid + 1, name: NPC_ENTRY_NAME, comment: NPC_ENTRY_NAME,
+          enabled: true, disable: false, content: contentText,
+          strategy: { type: 'constant', keys: [], keys_secondary: { logic: 'and_any', keys: [] }, scan_depth: 'same_as_global' },
+          position: { type: 'after_character_definition', role: 'system', depth: 4, order: 130 },
+          recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
+          type: 'constant', constant: true, keys: [], key: [],
+          order: 130, exclude_recursion: true, prevent_recursion: true
+        };
+      },
+      (entry) => ({
+        ...entry,
+        content: contentText,
+        constant: true,
+        type: 'constant',
+        order: 130,
+        strategy: entry.strategy ? { ...entry.strategy, type: 'constant' } : entry.strategy,
+        position: (entry.position && typeof entry.position === 'object')
+          ? { ...entry.position, type: 'after_character_definition', order: 130 }
+          : { type: 'after_character_definition', role: 'system', depth: 4, order: 130 }
+      })
+    );
+
+    currentNpcList = cleanList;
+    if (!skipSnapshot) {
+      const stContext = getSTContext();
+      recordFloorSnapshot(getCurrentChatIdentifier(stContext), getCurrentFloorIndex(stContext), currentInventoryState, placedVehicleItems, { npcs: currentNpcList });
+    }
+    uiCallbacks.onNpcUpdated?.();
+    return bookName;
+  }
+
+  async function syncNpcAfterStatusGeneration(chatId, targetIdx, generatedStatusText) {
+    const parsed = parseOtherPlayersFromStatus(generatedStatusText);
+    const snapshots = loadInventorySnapshots();
+    const chatKey = String(chatId || 'default');
+    const floorKey = String(targetIdx);
+    const existingFloorSnap = snapshots[chatKey]?.[floorKey];
+
+    const baseNpcs = Array.isArray(existingFloorSnap?.preNpcs)
+      ? cloneNpcList(existingFloorSnap.preNpcs)
+      : cloneNpcList(currentNpcList);
+
+    if (!parsed.found || parsed.players.length === 0) {
+      recordFloorSnapshot(chatKey, targetIdx, currentInventoryState, placedVehicleItems, { npcs: baseNpcs, preNpcs: baseNpcs });
+      return { updated: false, count: baseNpcs.length };
+    }
+
+    const { nextList, changed } = mergeNpcLists(baseNpcs, parsed.players);
+    if (!changed && nextList.length === baseNpcs.length) {
+      currentNpcList = nextList;
+      recordFloorSnapshot(chatKey, targetIdx, currentInventoryState, placedVehicleItems, { npcs: nextList, preNpcs: baseNpcs });
+      uiCallbacks.onNpcUpdated?.();
+      return { updated: false, count: nextList.length };
+    }
+
+    const savedBook = await saveNpcListToWorldbook(nextList, '', { skipSnapshot: true });
+    recordFloorSnapshot(chatKey, targetIdx, currentInventoryState, placedVehicleItems, { npcs: currentNpcList, preNpcs: baseNpcs });
+    return { updated: true, bookName: savedBook, count: currentNpcList.length };
+  }
+
 
   function parsePlacedVehicleItemsText(text) {
     const set = new Set();
@@ -522,7 +738,7 @@ export function createCoreEngine({
     return Array.isArray(chat) && chat.length > 0 ? chat.length - 1 : 0;
   }
 
-  function recordFloorSnapshot(chatKey, floorIdx, invState, vehSet, { preInv = undefined, preVeh = undefined } = {}) {
+    function recordFloorSnapshot(chatKey, floorIdx, invState, vehSet, { preInv = undefined, preVeh = undefined, npcs = undefined, preNpcs = undefined } = {}) {
     if (!chatKey) return;
     const snapshots = loadInventorySnapshots();
     if (!snapshots[chatKey] || typeof snapshots[chatKey] !== 'object') snapshots[chatKey] = {};
@@ -530,7 +746,8 @@ export function createCoreEngine({
     const existing = snapshots[chatKey][floorKey];
     const nextRecord = {
       inv: cloneInventoryState(invState),
-      veh: Array.from(vehSet || [])
+      veh: Array.from(vehSet || []),
+      npcs: npcs !== undefined ? cloneNpcList(npcs) : cloneNpcList(currentNpcList)
     };
     if (preInv !== undefined) {
       nextRecord.preInv = cloneInventoryState(preInv);
@@ -541,6 +758,11 @@ export function createCoreEngine({
       nextRecord.preVeh = Array.from(preVeh || []);
     } else if (Array.isArray(existing?.preVeh)) {
       nextRecord.preVeh = existing.preVeh;
+    }
+    if (preNpcs !== undefined) {
+      nextRecord.preNpcs = cloneNpcList(preNpcs);
+    } else if (Array.isArray(existing?.preNpcs)) {
+      nextRecord.preNpcs = existing.preNpcs;
     }
     snapshots[chatKey][floorKey] = nextRecord;
     saveInventorySnapshots(snapshots);
@@ -555,6 +777,7 @@ export function createCoreEngine({
 
     let restoredInv = createEmptyInventoryState();
     let restoredVeh = new Set();
+    let restoredNpcs = [];
     let dirtySnapshots = false;
 
     if (chatSnaps) {
@@ -584,6 +807,17 @@ export function createCoreEngine({
             restoredVeh = new Set(Array.isArray(prevSnap.veh) ? prevSnap.veh : []);
           }
         }
+        if (Array.isArray(curSnap.preNpcs)) {
+          restoredNpcs = cloneNpcList(curSnap.preNpcs);
+        } else {
+          const prevNpcFloors = Object.keys(chatSnaps)
+            .map(Number)
+            .filter(n => Number.isFinite(n) && n < currentFloor && Array.isArray(chatSnaps[String(n)]?.npcs))
+            .sort((a, b) => b - a);
+          if (prevNpcFloors.length > 0) {
+            restoredNpcs = cloneNpcList(chatSnaps[String(prevNpcFloors[0])].npcs);
+          }
+        }
         delete chatSnaps[curKey];
         dirtySnapshots = true;
       } else {
@@ -595,6 +829,13 @@ export function createCoreEngine({
           const latestSnap = chatSnaps[String(validFloors[0])];
           restoredInv = cloneInventoryState(latestSnap.inv);
           restoredVeh = new Set(Array.isArray(latestSnap.veh) ? latestSnap.veh : []);
+        }
+        const validNpcFloors = Object.keys(chatSnaps)
+          .map(Number)
+          .filter(n => Number.isFinite(n) && n <= currentFloor && Array.isArray(chatSnaps[String(n)]?.npcs))
+          .sort((a, b) => b - a);
+        if (validNpcFloors.length > 0) {
+          restoredNpcs = cloneNpcList(chatSnaps[String(validNpcFloors[0])].npcs);
         }
       }
 
@@ -609,18 +850,22 @@ export function createCoreEngine({
 
     currentInventoryState = restoredInv;
     placedVehicleItems = validPlaced;
+    currentNpcList = restoredNpcs;
     currentInventoryBookName = getPrimaryWritableWorldbookName();
 
     if (currentInventoryBookName) {
       try {
         await saveInventoryToWorldbook(currentInventoryState, currentInventoryBookName, { skipSnapshot: true });
         await savePlacedVehicleItemsToWorldbook(currentInventoryBookName, { skipSnapshot: true });
+        await saveNpcListToWorldbook(currentNpcList, currentInventoryBookName, { skipSnapshot: true, onlyIfExists: true });
       } catch (e) {
         console.warn('[末日] 按聊天快照同步世界书失败:', e);
       }
     }
     uiCallbacks.onInventoryUpdated?.();
+    uiCallbacks.onNpcUpdated?.();
   }
+
 
   async function saveInventoryToWorldbook(state, targetBookOverride = '', { skipSnapshot = false } = {}) {
     const bookName = targetBookOverride || currentInventoryBookName || getPrimaryWritableWorldbookName();
@@ -1384,7 +1629,7 @@ export function createCoreEngine({
       if (!isRunContextStillValid(snapshot)) { abortCurrentStatusRun('脚本运行中断'); return; }
 
       await injectStatusIntoChatMessage(targetIdx, generated);
-      let invMsg = '';
+            let invMsg = '';
       try {
         const invRes = await syncInventoryAfterStatusGeneration(snapshot.chatId, targetIdx, generated);
         if (invRes.updated) invMsg = `，物资储备已同步至世界书「${invRes.bookName}」`;
@@ -1392,10 +1637,19 @@ export function createCoreEngine({
         notify('warning', `状态栏已写入，但物资世界书同步失败：${invErr?.message || invErr}`, '末日 · 物资储备');
       }
 
+      let npcMsg = '';
+      try {
+        const npcRes = await syncNpcAfterStatusGeneration(snapshot.chatId, targetIdx, generated);
+        if (npcRes.updated) npcMsg = `，人物已同步（共 ${npcRes.count} 人）`;
+      } catch (npcErr) {
+        notify('warning', `状态栏已写入，但人物世界书同步失败：${npcErr?.message || npcErr}`, '末日 · 人物');
+      }
+
       const latestStCtx = getSTContext();
       const latestPureAfterEdit = stripInjectedStatusBlock(latestStCtx?.chat?.[targetIdx]?.mes || '');
       lastAutoProcessedSignature = `${getCurrentChatIdentifier(latestStCtx)}_${targetIdx}_${latestStCtx?.chat?.[targetIdx]?.swipe_id ?? 0}_${latestPureAfterEdit.length}_${latestPureAfterEdit.slice(-40)}`;
-      notify('success', `状态栏已更新并注入至第 ${targetIdx + 1} 层末尾${invMsg}`, '末日 · 状态栏');
+      notify('success', `状态栏已更新并注入至第 ${targetIdx + 1} 层末尾${invMsg}${npcMsg}`, '末日 · 状态栏');
+
     } catch (err) {
       if (myToken === activeRunToken) notify('error', `状态栏更新失败：${err?.message || err}`, '末日 · 状态栏');
     } finally {
@@ -1872,6 +2126,8 @@ export function createCoreEngine({
     getCurrentInventoryState: () => currentInventoryState,
     getCurrentInventoryBookName: () => currentInventoryBookName,
     getPlacedVehicleItems: () => placedVehicleItems,
+    getCurrentNpcList: () => currentNpcList,
+    loadNpcFromWorldbook, saveNpcListToWorldbook,
     saveGlobalSettings, getAvailableWorldbookList, refreshWorldbookStats, syncWorldbookActivationMode,
     loadInventoryFromWorldbook, saveInventoryToWorldbook, savePlacedVehicleItemsToWorldbook, pruneAndSyncPlacedVehicleItems,
     cloneDefaultStatusPrompts, cloneDefaultDisassemblePrompts, savePlotStore,
