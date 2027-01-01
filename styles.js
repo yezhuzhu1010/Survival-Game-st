@@ -2246,11 +2246,57 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
       word-break: break-word;
     }
 
+        #${CONTAINER_ID} .xd-npc-modal {
+      width: min(92%, 360px);
+      background: linear-gradient(180deg, #fffcf6 0%, #f8efe0 100%);
+      border: 1.5px solid rgba(182, 145, 98, 0.55);
+      border-radius: 16px;
+      box-shadow: 0 14px 36px rgba(45, 28, 12, 0.32);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #${CONTAINER_ID} .xd-npc-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      background: rgba(235, 215, 184, 0.45);
+      border-bottom: 1px solid rgba(182, 152, 114, 0.3);
+      font-size: 14px;
+      font-weight: 700;
+      color: #4a3525;
+    }
+
+    #${CONTAINER_ID} .xd-npc-modal-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(182, 152, 114, 0.4);
+      background: rgba(255, 255, 255, 0.85);
+      color: #6b5340;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    #${CONTAINER_ID} .xd-npc-modal-close:hover {
+      background: #f3e2c7;
+      color: #3d2a1c;
+    }
+
     #${CONTAINER_ID} .xd-npc-form {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 10px 12px;
+      gap: 10px;
+      padding: 12px 14px;
       max-height: 62vh;
       overflow-y: auto;
     }
@@ -2258,19 +2304,56 @@ export function getWidgetCss({ CONTAINER_ID, LOGO_IMG_URL, BG_IMG_URL, panelSize
     #${CONTAINER_ID} .xd-npc-form-row {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
+      width: 100%;
     }
 
     #${CONTAINER_ID} .xd-npc-form-row label {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: #5c493a;
+      font-size: 12px;
+      font-weight: 700;
+      color: #5c4534;
+    }
+
+    #${CONTAINER_ID} .xd-npc-input,
+    #${CONTAINER_ID} .xd-npc-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #ffffff;
+      border: 1px solid rgba(182, 152, 114, 0.5);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #3a2b20;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #${CONTAINER_ID} .xd-npc-textarea {
+      resize: vertical;
+      min-height: 54px;
+    }
+
+    #${CONTAINER_ID} .xd-npc-input:focus,
+    #${CONTAINER_ID} .xd-npc-textarea:focus {
+      border-color: #b87c4b;
+      box-shadow: 0 0 0 2px rgba(184, 124, 75, 0.18);
+    }
+
+    #${CONTAINER_ID} .xd-npc-modal-footer {
+      display: flex;
+      gap: 10px;
+      padding: 10px 14px 12px;
+      background: rgba(235, 215, 184, 0.25);
+      border-top: 1px solid rgba(182, 152, 114, 0.25);
     }
 
     #${CONTAINER_ID} .xd-npc-danger-btn {
       background: linear-gradient(135deg, #d95b5b, #b83b3b) !important;
       color: #fff !important;
     }
+
   `;
 }
 
