@@ -88,40 +88,41 @@ export function createNpcUIModule({
 
     setActiveModalState({ type: 'npc_edit', editIdx: isEdit ? editIdx : -1 });
 
-    $modalOverlay.html(`
-      <div class="xd-modal-card xd-npc-modal">
-        <div class="xd-modal-header">
+        $modalOverlay.html(`
+      <div class="xd-npc-modal">
+        <div class="xd-npc-modal-header">
           <span>${isEdit ? `✏️ 编辑人物 · ${escapeHtml(target.name)}` : '＋ 手动添加人物'}</span>
-          <button type="button" class="xd-modal-close" id="xd-npc-modal-close">×</button>
+          <button type="button" class="xd-npc-modal-close" id="xd-npc-modal-close">×</button>
         </div>
-        <div class="xd-modal-body xd-npc-form">
+        <div class="xd-npc-form">
           <div class="xd-npc-form-row">
             <label>姓名 / 代号 <span style="color:#c94a4a;">*</span></label>
-            <input type="text" class="set-input" id="xd-npc-input-name" value="${escapeHtml(target.name)}" placeholder="输入人物姓名或代号..." />
+            <input type="text" class="xd-npc-input" id="xd-npc-input-name" value="${escapeHtml(target.name)}" placeholder="输入人物姓名或代号..." />
           </div>
           <div class="xd-npc-form-row">
             <label>关系倾向</label>
-            <input type="text" class="set-input" id="xd-npc-input-relation" value="${escapeHtml(target.relation)}" placeholder="例如：警惕观望、友善合作、敌对..." />
+            <textarea class="xd-npc-textarea" id="xd-npc-input-relation" rows="2" placeholder="例如：警惕观望、友善合作、敌对...">${escapeHtml(target.relation)}</textarea>
           </div>
           <div class="xd-npc-form-row">
             <label>发展意愿</label>
-            <input type="text" class="set-input" id="xd-npc-input-willingness" value="${escapeHtml(target.willingness)}" placeholder="例如：愿意交换物资、想拉拢入伙..." />
+            <textarea class="xd-npc-textarea" id="xd-npc-input-willingness" rows="2" placeholder="例如：愿意交换物资、想拉拢入伙...">${escapeHtml(target.willingness)}</textarea>
           </div>
           <div class="xd-npc-form-row">
             <label>背景故事</label>
-            <textarea class="set-input" id="xd-npc-input-background" rows="2" placeholder="末日前身份、组织背景、关键经历...">${escapeHtml(target.background)}</textarea>
+            <textarea class="xd-npc-textarea" id="xd-npc-input-background" rows="3" placeholder="末日前身份、组织背景、关键经历...">${escapeHtml(target.background)}</textarea>
           </div>
           <div class="xd-npc-form-row">
             <label>性格表现</label>
-            <textarea class="set-input" id="xd-npc-input-personality" rows="2" placeholder="性格与行事风格...">${escapeHtml(target.personality)}</textarea>
+            <textarea class="xd-npc-textarea" id="xd-npc-input-personality" rows="3" placeholder="性格与行事风格...">${escapeHtml(target.personality)}</textarea>
           </div>
         </div>
-        <div class="xd-modal-footer">
+        <div class="xd-npc-modal-footer">
           <button type="button" class="set-btn secondary" id="xd-npc-modal-cancel" style="flex:1;">取消</button>
           <button type="button" class="set-btn" id="xd-npc-modal-save" style="flex:1;">💾 保存并同步</button>
         </div>
       </div>
     `).addClass('open');
+
 
     $modalOverlay.find('#xd-npc-modal-close, #xd-npc-modal-cancel').on('click', closeXdModal);
     $modalOverlay.find('#xd-npc-modal-save').on('click', async () => {
@@ -175,22 +176,23 @@ export function createNpcUIModule({
 
     setActiveModalState({ type: 'npc_delete', delIdx });
 
-    $modalOverlay.html(`
-      <div class="xd-modal-card xd-npc-modal">
-        <div class="xd-modal-header">
+        $modalOverlay.html(`
+      <div class="xd-npc-modal">
+        <div class="xd-npc-modal-header">
           <span>🗑️ 删除人物确认</span>
-          <button type="button" class="xd-modal-close" id="xd-npc-del-close">×</button>
+          <button type="button" class="xd-npc-modal-close" id="xd-npc-del-close">×</button>
         </div>
-        <div class="xd-modal-body" style="padding:12px 14px; font-size:12.5px; color:#4b3d33; line-height:1.6;">
+        <div style="padding:14px 16px; font-size:13px; color:#4b3d33; line-height:1.65;">
           确定要删除人物 <strong>「${escapeHtml(target.name)}」</strong> 吗？<br/>
           删除后会立即从世界书「${escapeHtml(NPC_ENTRY_NAME)}」中同步移除。
         </div>
-        <div class="xd-modal-footer">
+        <div class="xd-npc-modal-footer">
           <button type="button" class="set-btn secondary" id="xd-npc-del-cancel" style="flex:1;">取消</button>
           <button type="button" class="set-btn xd-npc-danger-btn" id="xd-npc-del-confirm" style="flex:1;">确认删除</button>
         </div>
       </div>
     `).addClass('open');
+
 
     $modalOverlay.find('#xd-npc-del-close, #xd-npc-del-cancel').on('click', closeXdModal);
     $modalOverlay.find('#xd-npc-del-confirm').on('click', async () => {
